@@ -252,6 +252,9 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
 .le .ln b{display:block;font-size:.9375rem;font-weight:600;line-height:1.25}
 .le .ln span{display:block;font-size:.8125rem;color:var(--mute)}
 .le strong{font-size:.9375rem;color:var(--amber2);font-weight:600;font-variant-numeric:tabular-nums}
+.le .lr{display:grid;justify-items:end;text-align:right;white-space:nowrap}
+.le .lr small{font-size:.8125rem;color:var(--mute);font-variant-numeric:tabular-nums}
+.le .lr small.no{color:var(--faint)}
 .swipe{position:relative;overflow:hidden;background:var(--red)}
 .swipe .del{position:absolute;right:0;top:0;bottom:0;width:88px;color:#fff;font-weight:600;font-size:.9375rem}
 .swipe .row{background:var(--card);touch-action:pan-y}
@@ -283,7 +286,12 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
 /* pour overlay */
 #pour{position:fixed;inset:0;z-index:50;display:none;place-items:center;align-content:center;gap:4px;background:rgba(20,10,5,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;text-align:center;pointer-events:none;padding:24px}
 #pour.on{display:grid;animation:pfade 1.9s ease forwards;pointer-events:auto;cursor:pointer}
-#pour.on.long{animation-duration:3.6s}
+#pour.on.long{animation:pin .35s ease forwards}
+#pour.on.long.out{animation:pout .28s ease forwards}
+#pour{-webkit-user-select:none;user-select:none}
+#pour small{margin-top:22px;font-size:.8125rem;color:#c9a888;opacity:0;animation:rise .6s 1.8s forwards}
+@keyframes pin{from{opacity:0}to{opacity:1}}
+@keyframes pout{from{opacity:1}to{opacity:0}}
 #pour q{display:block;max-width:min(84vw,420px);margin-top:16px;font-size:1.1875rem;font-weight:600;line-height:1.35;color:#f6e8d6;quotes:none;text-wrap:balance;opacity:0;animation:rise .6s 1.2s cubic-bezier(.32,.72,0,1) forwards}
 @keyframes pfade{0%{opacity:0}10%,82%{opacity:1}100%{opacity:0}}
 #pour svg{width:160px;overflow:visible}
@@ -297,7 +305,7 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
 #statBody{transition:opacity .12s ease}
 @keyframes vin{from{opacity:0;transform:translateY(8px)}}
 
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.15s!important}.press:active{transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.15s!important}.press:active{transform:none}#pour b,#pour span,#pour q,#pour small{opacity:1!important}#pour .stream{display:none}}
 @media (prefers-reduced-transparency:reduce){.top::before,.tabbar,.toast,.sb,.pic .fp{background:var(--card)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media (prefers-contrast:more){.group,.card,.kpi{box-shadow:0 0 0 1px var(--ink)}.tabbar{box-shadow:0 -1px 0 var(--ink)}}
 
@@ -505,6 +513,15 @@ const sizeOf=(b,it)=>b?.size||(it?.category==='Wein'?750:prefs.bottle||700);
 const leftOf=(b,it)=>b?(b.state==='leer'?0:b.left??sizeOf(b,it)):0;
 const fillOf=(b,it)=>b?Math.max(0,Math.min(1,leftOf(b,it)/sizeOf(b,it))):0;
 const priceOf=(b,it)=>b.price??it.price??null;
+/* Kosten eines Glases: eigener Flaschenpreis / Flaschengröße; sonst ungefährer Preis am Eintrag, der für 0,7 l gilt (Wein 0,75 l) */
+const eur2=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n);
+function glassCost(d,it){
+  const b=it&&d.bi!=null?bots(it)[d.bi]:null;
+  if(!b)return d.cost!=null?{v:d.cost,est:!!d.costEst}:null;
+  if(b.price!=null)return{v:b.price/sizeOf(b,it)*(d.ml||0),est:false};
+  if(it.price!=null)return{v:it.price/(it.category==='Wein'?750:700)*(d.ml||0),est:true};
+  return null;
+}
 const dayNum=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5;
 const openDays=b=>b.state==='leer'&&b.opened&&b.empty?(d=>d>=0?d:null)(dayNum(b.empty)-dayNum(b.opened)):null;
 const avgOpenDays=it=>{const d=bots(it).map(openDays).filter(x=>x!=null);return d.length?Math.round(d.reduce((a,b)=>a+b,0)/d.length):null};
@@ -578,6 +595,14 @@ async function remove(id){
 async function addDrink(e){
   drinks.push(e);if(tab==='log'||tab==='stats')render();
   if(mode==='db'){try{await db.doc('drinks/'+e.id).set(e)}catch(err){toast('Verlauf nicht gespeichert')}}else lsSet(DKEY,drinks);
+}
+async function setDrinks(ch){
+  drinks=drinks.map(d=>ch.find(c=>c.id===d.id)||d);if(tab==='log'||tab==='stats')render();
+  if(mode==='db'){try{await Promise.all(ch.map(c=>db.doc('drinks/'+c.id).set(c)))}catch(e){toast('Verlauf nicht gespeichert')}}else lsSet(DKEY,drinks);
+}
+/* Flasche i wird entfernt: Gläser daraus behalten ihre Kosten, spätere Flaschen rücken im Index nach */
+function reindexDrinks(it,i){
+  return drinks.filter(d=>d.itemId===it.id&&d.bi!=null&&d.bi>=i).map(d=>{if(d.bi>i)return{...d,bi:d.bi-1};const c=glassCost(d,it);return{...d,bi:null,cost:c?c.v:null,costEst:!!c?.est}});
 }
 async function delDrink(id,restore){
   const e=drinks.find(d=>d.id===id);if(!e)return;
@@ -768,9 +793,9 @@ function vLog(){
   if(!l.length)return `<div class="empty">${glass({})}<b>Noch nichts eingeschenkt</b>Öffne eine Flasche in deiner Sammlung und tippe auf „einschenken“. Jedes Glas landet automatisch hier – mit Tag, Uhrzeit und Menge.</div>`;
   const days=[];for(const d of l){const k=d.at.slice(0,10);let g=days[days.length-1];if(!g||g.k!==k){g={k,e:[]};days.push(g)}g.e.push(d)}
   let shown=0;const html=[];
-  for(const g of days){if(shown>=logLimit)break;html.push(`<div class="gh">${dayLabel(g.k)}<b>${ml(sum(g.e))}</b></div><div class="group">${g.e.map(d=>{const it=items.find(x=>x.id===d.itemId)||{category:d.category,type:d.type,region:d.region};return `<div class="swipe"><button class="del" data-deldrink="${esc(d.id)}">Löschen</button><div class="row le" data-open="${esc(d.itemId)}"><time>${esc(d.at.slice(11,16))}</time>${glass(it,true)}<span class="ln"><b>${esc(d.name)}</b><span>${esc([d.type||d.category,d.region].filter(Boolean).join(' · '))}</span></span><strong>${ml(d.ml)}</strong></div></div>`}).join('')}</div>`);shown+=g.e.length}
+  for(const g of days){if(shown>=logLimit)break;html.push(`<div class="gh">${dayLabel(g.k)}<b>${ml(sum(g.e))}</b></div><div class="group">${g.e.map(d=>{const it=items.find(x=>x.id===d.itemId)||{category:d.category,type:d.type,region:d.region},c=glassCost(d,it);return `<div class="swipe"><button class="del" data-deldrink="${esc(d.id)}">Löschen</button><div class="row le" data-open="${esc(d.itemId)}"><time>${esc(d.at.slice(11,16))}</time>${glass(it,true)}<span class="ln"><b>${esc(d.name)}</b><span>${esc([d.type||d.category,d.region].filter(Boolean).join(' · '))}</span></span><span class="lr"><strong>${ml(d.ml)}</strong>${c?`<small>${c.est?'≈ ':''}${eur2(c.v)}</small>`:'<small class="no">Preis fehlt</small>'}</span></div></div>`}).join('')}</div>`);shown+=g.e.length}
   return `<div class="kpis"><div class="kpi c"><small>Letzte 7 Tage</small><b>${ml(sum(w))}</b><small>${w.length} ${w.length===1?'Glas':'Gläser'}</small></div><div class="kpi t"><small>Dieser Monat</small><b>${ml(sum(m))}</b><small>${m.length} ${m.length===1?'Glas':'Gläser'}</small></div></div>
-  ${html.join('')}<p class="gf">Zum Löschen nach links wischen – die Menge fließt dann zurück in die Flasche.</p>${l.length>shown?`<button class="more" id="moreLog">Ältere Einträge zeigen</button>`:''}`;
+  ${html.join('')}<p class="gf">Kosten pro Glas = Flaschenpreis ÷ Flaschengröße × Menge. Mit ≈ ist es der ungefähre Preis am Eintrag, gerechnet auf 0,7 l (Wein 0,75 l). Den genauen Preis trägst du bei der Flasche unter „Daten bearbeiten“ ein.</p><p class="gf">Zum Löschen nach links wischen – die Menge fließt dann zurück in die Flasche.</p>${l.length>shown?`<button class="more" id="moreLog">Ältere Einträge zeigen</button>`:''}`;
 }
 function bars(rows,color){
   const mx=Math.max(1,...rows.map(r=>r[1]));
@@ -958,16 +983,25 @@ function showDetail(id,quiet){
 }
 
 /* pouring */
-function pourAnim(it,amount){
+let pourDone=null,pourAt=0;
+/* mit Trinkspruch bleibt die Anzeige stehen, bis man tippt */
+function closePour(){
+  const o=$('#pour');if(!o.classList.contains('on')||o.classList.contains('out')||performance.now()-pourAt<800)return;
+  clearTimeout(pourAnim.t);o.classList.add('out');
+  pourAnim.t=setTimeout(()=>o.classList.remove('on','long','out'),o.classList.contains('long')?270:0);
+  const f=pourDone;pourDone=null;f&&f();
+}
+function pourAnim(it,amount,done){
   const o=$('#pour'),c=tone(it);
   o.innerHTML=`<svg viewBox="0 0 200 240" aria-hidden="true"><defs><clipPath id="pc"><path d="M48 92 L58 208 Q60 220 72 220 L128 220 Q140 220 142 208 L152 92 Z"/></clipPath></defs>
   <rect class="stream" x="96" y="0" width="8" height="200" rx="4" fill="${c}"/>
   <g clip-path="url(#pc)"><g class="liquid2" style="--to:${Math.max(150,205-Math.min(amount,200)/200*110)}px"><path class="wave" d="M-200 0 q25 -8 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 V200 H-200 Z" fill="${c}"/></g></g>
   <path d="M48 92 L58 208 Q60 220 72 220 L128 220 Q140 220 142 208 L152 92" fill="none" stroke="#f6e8d6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${ml(amount)}</b><span>${esc(it.name)}</span>`;
   const L=sayList();let si=-1;if(L.length){si=Math.floor(Math.random()*L.length);if(L.length>1&&si===lastSaying)si=(si+1)%L.length;lastSaying=si}
-  if(si>=0){const q=document.createElement('q');q.textContent=L[si];o.append(q)}
-  o.classList.remove('on');o.classList.toggle('long',si>=0);void o.offsetWidth;o.classList.add('on');
-  clearTimeout(pourAnim.t);pourAnim.t=setTimeout(()=>o.classList.remove('on'),si>=0?3600:1900);
+  if(si>=0){const q=document.createElement('q');q.textContent=L[si];const h=document.createElement('small');h.textContent='Tippen zum Schließen';o.append(q,h)}
+  o.classList.remove('on','out');o.classList.toggle('long',si>=0);void o.offsetWidth;o.classList.add('on');
+  clearTimeout(pourAnim.t);pourAt=performance.now();pourDone=null;
+  if(si>=0)pourDone=done;else{pourAnim.t=setTimeout(()=>o.classList.remove('on'),1900);done&&done()}
 }
 function pour(id,amount){
   const old=items.find(x=>x.id===id);if(!old)return;
@@ -977,12 +1011,12 @@ function pour(id,amount){
   b.left=Math.max(0,Math.round(left-amount));
   let emptied=false;if(b.left<=0){b.state='leer';b.left=0;b.empty=today();emptied=true}
   const entry={id:uid(),ts:Date.now(),itemId:id,bi:i,emptied,name:it.name,ml:take,at:nowLocal(),category:it.category||'Whisky',type:it.type||'',region:it.region||''};
-  pouring=true;pourAnim(it,take);
+  const gc=glassCost(entry,it);entry.cost=gc?gc.v:null;entry.costEst=!!gc?.est;
+  pouring=true;pourAnim(it,take,()=>toast(emptied?`${ml(take)} eingeschenkt – Flasche ist leer, bleibt in der Sammlung`:`${ml(take)} eingeschenkt`,()=>{put(clone(old));delDrink(entry.id)}));
   const g=document.querySelector('#dpic .liq');if(g)g.style.transform=`translateY(${liqY(fillOf(b,it))}px)`;
   const fp=$('#dfp');if(fp)fp.textContent=Math.round(fillOf(b,it)*100)+' %';
   put(it);addDrink(entry);
   setTimeout(()=>{pouring=false;if(sheetFor===id)showDetail(id,true);render()},1500);
-  toast(emptied?`${ml(take)} eingeschenkt – Flasche ist leer, bleibt in der Sammlung`:`${ml(take)} eingeschenkt`,()=>{put(clone(old));delDrink(entry.id)});
 }
 
 /* form */
@@ -1128,9 +1162,9 @@ splash.addEventListener('click',hide);setTimeout(hide,matchMedia('(prefers-reduc
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;cat='Alle';region='Alle';starF='Alle';own='Alle';tOwn='Alle';q='';sort='new';limit=PAGE;rise=true;render();scrollTo(0,0)}));
 $('#addBtn').addEventListener('click',()=>showForm(null,['stats','log','settings'].includes(tab)?'collection':tab));
 SC.addEventListener('click',()=>closeSheet());
-$('#pour').addEventListener('click',()=>{clearTimeout(pourAnim.t);$('#pour').classList.remove('on')});
+$('#pour').addEventListener('click',closePour);
 $('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet();if(e.target.closest('[data-cancel]')){const id=$('#form')?.dataset.id;draft=null;if(id&&items.some(x=>x.id===id))showDetail(id,true);else closeSheet()}});
-addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape')closeSheet()});
 /* press feedback on pointer-down */
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('.press');if(p){p.classList.add('down');const up=()=>{p.classList.remove('down');removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}},{passive:true});
 $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='snew'){e.preventDefault();$('#sadd').click()}if(e.key==='Enter'&&e.target.classList.contains('sayin')){e.preventDefault();e.target.blur()}});
@@ -1171,7 +1205,7 @@ sb.addEventListener('click',async e=>{
   const eb=e.target.closest('[data-ebot]');if(eb){editBot=+eb.dataset.ebot;addBot=false;showDetail(sheetFor,true);$('#ebForm')?.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(e.target.closest('#eb_save')){saveBotEdit();return}
   if(e.target.closest('#eb_cancel')){editBot=null;showDetail(sheetFor,true);return}
-  const db2=e.target.closest('[data-delbot]');if(db2){const old=clone(items.find(x=>x.id===sheetFor));const it=clone(old);it.bottles.splice(+db2.dataset.delbot,1);if(!it.bottles.length&&it.status==='collection')it.status='tasted';put(it);toast('Flasche entfernt',()=>put(old));return}
+  const db2=e.target.closest('[data-delbot]');if(db2){const old=clone(items.find(x=>x.id===sheetFor));const it=clone(old),ch=reindexDrinks(old,+db2.dataset.delbot),was=ch.map(c=>drinks.find(d=>d.id===c.id));it.bottles.splice(+db2.dataset.delbot,1);if(!it.bottles.length&&it.status==='collection')it.status='tasted';put(it);if(ch.length)setDrinks(ch);toast('Flasche entfernt',()=>{put(old);if(was.length)setDrinks(was)});return}
   if(e.target.closest('#addBot')){addBot=true;showDetail(sheetFor,true);$('#botForm')?.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(e.target.closest('#nb_cancel')){addBot=false;showDetail(sheetFor,true);return}
   if(e.target.closest('#nb_save')){const old0=items.find(x=>x.id===sheetFor);const it=clone(old0);const st=$('#nb_state').value,sz=+$('#nb_size').value,pr=$('#nb_price').value;it.bottles=[...bots(it),{state:st,bought:$('#nb_bought').value,opened:st==='offen'?today():'',empty:'',where:$('#nb_where').value.trim(),label:$('#nb_label').value.trim(),size:sz,left:sz,price:pr===''?null:+pr.replace(',','.')}];const wasWish=old0.status==='wish';it.status='collection';addBot=false;put(it);showDetail(it.id);toast(wasWish?'Gekauft – jetzt in deiner Sammlung, nicht mehr auf der Wunschliste':'Flasche ins Regal gestellt');return}

@@ -12,7 +12,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Dram – Whisky-Tagebuch</title>
-<meta name="claude:search" content="Eine Handy-App als Spirituosen- und Whisky-Tagebuch: Sammlung mit animiertem Füllstand pro Flasche, Gläser einschenken mit Verlauf, was wann getrunken wurde, getrennt von probierten Whiskys, Rums und Gins. Bewertung mit 1 bis 5 Sternen, Tasting-Notizen, Aroma-Radar, Flaschen-Historie, Sammlungswert, Statistik, Einstellungen und ein Spickzettel-Lexikon. Ähnlich einer Weinkeller- oder Sammler-App im Apple-Stil.">
+<meta name="claude:search" content="Eine Handy-App als Spirituosen- und Whisky-Tagebuch: Sammlung mit animiertem Füllstand pro Flasche, Gläser einschenken mit Verlauf, was wann getrunken wurde, getrennt von probierten Whiskys, Rums und Gins. Bewertung mit 1 bis 5 Sternen, eigene Flaschenfotos, Tasting-Notizen, Aroma-Radar, Flaschen-Historie, Sammlungswert, Statistik, Einstellungen und ein Spickzettel-Lexikon. Ähnlich einer Weinkeller- oder Sammler-App im Apple-Stil.">
 <style>#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;align-content:center;gap:6px;background:radial-gradient(120% 80% at 50% 30%,#6b3417 0%,#3a1a0c 55%,#1d0d06 100%);color:#f6e8d6;text-align:center;transition:opacity .6s ease,transform .7s cubic-bezier(.32,.72,0,1),filter .6s ease}
 #splash.out{opacity:0;transform:scale(1.08);filter:blur(8px);pointer-events:none}
 #splash svg{width:min(48vw,210px);height:auto;overflow:visible}
@@ -349,6 +349,33 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
 .card .pic .bstack svg.fr{height:104px}.card .pic .bstack svg.bk{height:88px!important}
 .dhead .pic .bstack svg.fr{height:136px}.dhead .pic .bstack svg.bk{height:100px!important}
 .hero .bstack svg{width:auto}
+
+/* Füllstand beim Anlegen */
+.row:not(.col)>.fl{flex:1;margin:0;font-size:1.0625rem;color:var(--ink)}
+.row:not(.col)>.fl b{font-size:1.0625rem;font-weight:500;color:var(--mute)}
+[hidden]{display:none!important}
+
+/* eigene Fotos */
+.dhead.ph{grid-template-columns:132px minmax(0,1fr)}.dhead.ph .pic{height:188px}
+.phb{position:absolute;inset:0;width:100%;height:100%;z-index:3}
+.phb img{display:block;width:100%;height:100%;object-fit:cover}
+.dhead .pic .fp{z-index:4;pointer-events:none}
+.phadd{position:absolute;right:6px;bottom:6px;z-index:4;width:32px;height:32px;border-radius:50%;background:var(--matH);color:var(--amber2);display:grid;place-items:center}
+.phadd::after{content:"";position:absolute;inset:-7px}
+.dhead .pic .phadd svg{width:18px;height:18px}
+.card .pic .cph{display:none;height:110px;width:auto;max-width:calc(100% - 12px);object-fit:cover;border-radius:10px}
+.card .pic.has .cph{display:block}.card .pic.has>svg,.card .pic.has>.bstack{display:none}
+.card.gone .cph{opacity:.5}
+body:not(.photos) .phx{display:none!important}
+.phf{justify-content:flex-end}
+.phf img{width:44px;height:58px;object-fit:cover;border-radius:8px;background:var(--fill)}
+.phf .lnk{min-height:44px;font-weight:500}.phf .lnk.d{color:var(--red)}
+#phv{position:fixed;inset:0;z-index:45;display:none;grid-template-rows:minmax(0,1fr) auto;background:rgba(12,6,3,.94);color:#f6e8d6;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#phv.on{display:grid;animation:pin .2s ease}
+#phv img{width:100%;height:100%;object-fit:contain;cursor:zoom-out}
+#phv div{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-top:12px}
+#phv button{min-height:44px;padding:0 14px;font-size:.9375rem;border-radius:999px;background:rgba(255,255,255,.14);font-weight:600}
+#phv button.d{color:#ff8a7e}
 </style>
 </head>
 <body>
@@ -388,6 +415,8 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
   <div id="sheetBody"></div>
 </section>
 <div class="toast" id="toast" role="status"></div>
+<input type="file" id="pfile" accept="image/*" hidden>
+<div id="phv" role="dialog" aria-modal="true" aria-label="Foto"><img alt="Eigenes Foto"><div><button type="button" id="phChange" class="phx">Foto ändern</button><button type="button" id="phDel" class="phx d">Foto entfernen</button><button type="button" id="phClose">Schließen</button></div></div>
 <div id="pour" aria-hidden="true"></div>
 <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
 <input type="file" id="bfile" accept=".json,application/json" hidden>
@@ -478,7 +507,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clone=o=>JSON.parse(JSON.stringify(o));
 const REGIONS=['Speyside','Highlands','Islay','Islands','Lowlands','Campbeltown','Schottland','Irland','USA','Kanada','Japan','Deutschland','Dänemark','England','Schweiz','Australien','Andere'];
 const CATS=['Whisky','Rum','Gin','Likör','Tequila','Wein','Sonstiges'];
-const TYPES=['Single Malt','Blended Malt','Blend','Single Grain','Irish Whiskey','Bourbon','Rye','Tennessee','Canadian','Rum','Gin','Likör','Tequila','Rotwein','Portwein','Sherry','Sonstiges'];
+const TYPES=['Single Malt','Blended Malt','Blend','Single Grain','Irish Whiskey','Bourbon','Rye','Tennessee','Canadian','Rum','Gin','Likör','Tequila','Rotwein','Weißwein','Portwein','Sherry','Sonstiges'];
 const STARS={5:'Absoluter Favorit – lohnt sich (wieder) zu kaufen',4:'Lecker – aber nicht unbedingt nachkaufen',3:'Solide – ganz okay',2:'Nicht so lecker, aber trinkbar',1:'Geht gar nicht – musste weg'};
 const TIER2STAR={A:5,B:4,C:2,D:1};
 const AX=[['smoke','Rauch'],['fruit','Frucht'],['sweet','Süße'],['spice','Würze'],['wood','Holz'],['floral','Kräuter']];
@@ -584,13 +613,103 @@ async function put(it){
   const i=items.findIndex(x=>x.id===it.id);
   if(i<0)items.push(it);else items[i]=it;
   render();
-  if(mode==='db'){try{const d=clone(it);delete d.tier;await db.doc('whiskies/'+it.id).set(d)}catch(e){toast('Speichern fehlgeschlagen')}}
+  if(mode==='db'){try{const d=clone(it);delete d.tier;await db.doc('whiskies/'+it.id).set(d)}catch(e){toast('Speichern fehlgeschlagen');return false}}
   else lsSet(KEY,items);
+  return true;
 }
 async function remove(id){
   items=items.filter(x=>x.id!==id);render();
-  if(mode==='db'){try{await db.doc('whiskies/'+id).delete()}catch(e){toast('Löschen fehlgeschlagen')}}
+  if(mode==='db'){try{await db.doc('whiskies/'+id).delete()}catch(e){toast('Löschen fehlgeschlagen');return false}}
   else lsSet(KEY,items);
+  return true;
+}
+/* eigene Fotos: am Eintrag steht nur die Kennung (it.photo).
+   Web-App: Bilder liegen als data:-URL in IndexedDB auf dem Gerät. Claude-Fassung: Datei-Speicher des Artifacts. */
+let photos=null,photoBusy=null,photoTarget=null,photoView=null;
+const photoCache={};
+const setPhotos=p=>{photos=p;document.body.classList.toggle('photos',!!p)};
+function idbPhotos(){
+  let con=null;
+  const open=()=>con||(con=new Promise((ok,no)=>{const q=indexedDB.open('dram',1);q.onupgradeneeded=()=>q.result.createObjectStore('photos');q.onsuccess=()=>{q.result.onclose=()=>con=null;ok(q.result)};q.onerror=()=>{con=null;no(q.error)}}));
+  const run=async(m,f)=>{const d=await open();return new Promise((ok,no)=>{const t=d.transaction('photos',m),q=f(t.objectStore('photos'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+  return{
+    async save(cv){const id=uid(),u=cv.toDataURL('image/jpeg',.82);await this.set(id,u);return id},
+    async set(id,u){await run('readwrite',s=>s.put(u,id));photoCache[id]=u},
+    get:id=>run('readonly',s=>s.get(id)),
+    del:id=>run('readwrite',s=>s.delete(id)),
+    keys:()=>run('readonly',s=>s.getAllKeys())};
+}
+const assetPhotos=a=>({
+  async save(cv){const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.82));return(await a.upload(b,{type:'image/jpeg'})).id},
+  del:id=>a.delete(id)});
+async function photoUrl(id){
+  if(photoCache[id])return photoCache[id];
+  const u=STANDALONE?await photos?.get(id):'/_blob/'+encodeURIComponent(id);
+  if(u)photoCache[id]=u;return u||null;
+}
+/* setzt die Bildquelle; fehlt das Bild, läuft fail und die gezeichnete Flasche bleibt sichtbar */
+function loadPhoto(img,id,fail){
+  img.onerror=fail;
+  if(photoCache[id]){img.src=photoCache[id];return}
+  photoUrl(id).then(u=>u?img.src=u:fail(),fail);
+}
+async function shrinkPhoto(file){
+  const u=URL.createObjectURL(file);
+  try{const im=new Image();im.src=u;await im.decode();
+    const k=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(im.naturalWidth*k));cv.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(im,0,0,cv.width,cv.height);return cv;
+  }finally{URL.revokeObjectURL(u)}
+}
+/* kleine Vorschaubilder für die Übersicht, nacheinander erzeugt, damit das Handy nicht viele große Fotos zugleich hält */
+const thumbs={};let thumbQ=Promise.resolve();
+const cardPhoto=it=>it.photo?`<img class="cph" alt="" data-ph="${esc(it.photo)}"${thumbs[it.photo]?` src="${esc(thumbs[it.photo])}"`:''}>`:'';
+const picCls=it=>it.photo&&thumbs[it.photo]?' has':'';
+function loadThumbs(){
+  document.querySelectorAll('#main .cph:not([src])').forEach(el=>{const id=el.dataset.ph;
+    thumbQ=thumbQ.then(async()=>{
+      if(!el.isConnected)return;
+      if(!thumbs[id]){const u=await photoUrl(id);if(!u)return;
+        const im=new Image();im.src=u;await im.decode();
+        try{const k=Math.min(1,440/im.naturalHeight),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*k));cv.height=Math.max(1,Math.round(im.naturalHeight*k));cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);thumbs[id]=cv.toDataURL('image/jpeg',.8)}catch(e){thumbs[id]=u}}
+      el.src=thumbs[id];el.parentElement.classList.add('has');
+    }).catch(()=>{})});
+}
+/* löscht ein Bild erst nach der Rückgängig-Zeit und nur, wenn es niemand mehr benutzt */
+function dropPhoto(id){
+  if(!id)return;
+  setTimeout(()=>{if(!photos||items.some(x=>x.photo===id)||draft?.v?.f_photo===id)return;delete photoCache[id];delete thumbs[id];Promise.resolve(photos.del(id)).catch(()=>{})},10000);
+}
+async function prunePhotos(){
+  if(!STANDALONE||!photos||!items.length)return;
+  try{for(const k of await photos.keys())if(!items.some(x=>x.photo===k))dropPhoto(k)}catch(e){}
+}
+function choosePhoto(target){photoTarget=target;const f=$('#pfile');f.value='';f.click()}
+function takePhoto(file){
+  const target=photoTarget,fm=target==='form'?$('#form'):null;
+  if(!photos||!file)return;
+  toast('Foto wird gespeichert …');
+  const job=(async()=>{
+    let cv;try{cv=await shrinkPhoto(file)}catch(e){toast('Dieses Bild lässt sich nicht öffnen');return}
+    let id;try{id=await photos.save(cv)}catch(e){toast(e?.code==='quota_or_state'||e?.name==='QuotaExceededError'?'Kein Platz mehr für Fotos':'Foto konnte nicht gespeichert werden');return}
+    if(target==='form'){if(fm&&sheetOpen&&fm===$('#form')){const was=$('#f_photo').value;$('#f_photo').value=id;draft={id:fm.dataset.id,s:fm.dataset.s,v:formValues()};paintFormPhoto();dropPhoto(was);toast('Foto hinzugefügt')}else dropPhoto(id);return}
+    const old=items.find(x=>x.id===target);if(!old){dropPhoto(id);return}
+    setPhoto(old,id,old.photo?'Foto geändert':'Foto hinzugefügt');
+  })();
+  photoBusy=job;job.finally(()=>{if(photoBusy===job)photoBusy=null});
+}
+async function setPhoto(old,id,msg){
+  const it=clone(old);if(id)it.photo=id;else delete it.photo;
+  closePhoto();const saving=put(it);
+  toast(msg,()=>{const now=items.find(x=>x.id===old.id);if(!now)return;const b=clone(now);if(old.photo)b.photo=old.photo;else delete b.photo;put(b).then(ok=>ok&&dropPhoto(id))});
+  if(await saving)dropPhoto(old.photo);
+}
+function openPhoto(it){photoView=it.id;const im=$('#phv img');im.removeAttribute('src');loadPhoto(im,it.photo,()=>{});$('#phv').classList.add('on');$('#phClose').focus({preventScroll:true})}
+function closePhoto(){photoView=null;$('#phv').classList.remove('on')}
+function paintFormPhoto(){
+  const id=$('#f_photo')?.value,im=$('#f_phimg');if(!im)return;
+  im.hidden=!id;$('#f_phdel').hidden=!id;$('#f_phadd').textContent=id?'Ändern':'Hinzufügen';
+  if(id)loadPhoto(im,id,()=>{im.hidden=true});
 }
 async function addDrink(e){
   drinks.push(e);if(tab==='log'||tab==='stats')render();
@@ -620,6 +739,8 @@ async function savePrefs(){
 }
 function connect(){
   items=lsGet(KEY,[]).map(upgrade);drinks=lsGet(DKEY,[]);prefs={...DEF_PREFS,...lsGet(PKEY,{})};sayings=lsGet(SKEY,null);
+  if(STANDALONE){try{if(window.indexedDB)setPhotos(idbPhotos())}catch(e){}prunePhotos()}
+  else window.claude.use?.('assets')?.then(a=>{if(a)setPhotos(assetPhotos(a))}).catch(()=>{});
   const p=window.claude?.use?.('db');
   if(!p){loading=false;render();return}
   const timer=setTimeout(()=>{loading=false;render()},10000);
@@ -635,7 +756,7 @@ function connect(){
 
 /* pictures */
 let pid=0;
-const LIQ={Islay:'#a5561a',Bourbon:'#b8621c',Rye:'#a8551c',Tennessee:'#b86a24',Japan:'#d99a3a',Irland:'#e3b04f',Lowlands:'#e8b852',Rum:'#7a3a12',Gin:'#cfe3ea',Wein:'#6e1a2a',Portwein:'#7a1f2b',Rotwein:'#5e1424',Likör:'#9c4d1a',Tequila:'#ead9a8'};
+const LIQ={Islay:'#a5561a',Bourbon:'#b8621c',Rye:'#a8551c',Tennessee:'#b86a24',Japan:'#d99a3a',Irland:'#e3b04f',Lowlands:'#e8b852',Rum:'#7a3a12',Gin:'#cfe3ea',Wein:'#6e1a2a',Portwein:'#7a1f2b',Rotwein:'#5e1424',Weißwein:'#e6cf7a',Likör:'#9c4d1a',Tequila:'#ead9a8'};
 const tone=it=>LIQ[it.type]||LIQ[it.category]||LIQ[it.region]||'#c97a24';
 const WAVE='M-60 0 q7.5 -3.2 15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 t15 0 V150 H-60 Z';
 const liqY=f=>46+90*(1-f);
@@ -730,7 +851,7 @@ function filtered(view){
 }
 const sortSel=opts=>`<select id="sort" aria-label="Sortieren">${opts.map(([v,t])=>`<option value="${v}" ${v===sort?'selected':''}>${t}</option>`).join('')}</select>`;
 function card(it,view){
-  if(view==='tasted'&&it.status!=='tasted'){const sh=shelf(it),d=lastDate(it),lab=it.status==='wish'?'Wunschliste':sh.length?(sh.some(b=>b.state==='offen')?'im Regal':'verschlossen'):'leer getrunken';const n=bots(it).length;return `<button class="card press" data-id="${esc(it.id)}"><div class="pic t">${glass(it)}${starBadge(it.stars)}<span class="fp">${lab}</span></div><div><b>${esc(it.name)}</b><span>${esc([it.type||it.category,it.region].filter(Boolean).join(' · '))}</span><div class="pr"><em>${n?n+'× gekauft':''}</em><em>${d?fmtDate(d).replace(/^\d+\./,''):''}</em></div></div></button>`}
+  if(view==='tasted'&&it.status!=='tasted'){const sh=shelf(it),d=lastDate(it),lab=it.status==='wish'?'Wunschliste':sh.length?(sh.some(b=>b.state==='offen')?'im Regal':'verschlossen'):'leer getrunken';const n=bots(it).length;return `<button class="card press" data-id="${esc(it.id)}"><div class="pic t${picCls(it)}">${glass(it)}${cardPhoto(it)}${starBadge(it.stars)}<span class="fp">${lab}</span></div><div><b>${esc(it.name)}</b><span>${esc([it.type||it.category,it.region].filter(Boolean).join(' · '))}</span><div class="pr"><em>${n?n+'× gekauft':''}</em><em>${d?fmtDate(d).replace(/^\d+\./,''):''}</em></div></div></button>`}
   const sub=[it.type||it.category,it.region].filter(Boolean).join(' · ');
   let foot='',fill='';
   if(it.status==='collection'){
@@ -744,7 +865,7 @@ function card(it,view){
   }
   else if(it.status==='tasted'){const n=bots(it).length,d=lastDate(it);foot=`<div class="pr"><em>${n?n+'× gekauft':(it.place?esc(it.place):'probiert')}</em><em>${d?fmtDate(d).replace(/^\d+\./,''):''}</em></div>`}
   else foot=`<div class="pr"><span>${eur(it.price)}</span><em>${esc(it.type||'')}</em></div>`;
-  return `<button class="card press${it.status==='collection'&&!shelf(it).length?' gone':''}" data-id="${esc(it.id)}"><div class="pic ${it.status==='tasted'?'t':''}">${pic(it)}${starBadge(it.stars)}${fill}</div><div><b>${esc(it.name)}</b><span>${esc(sub)}</span>${foot}</div></button>`;
+  return `<button class="card press${it.status==='collection'&&!shelf(it).length?' gone':''}" data-id="${esc(it.id)}"><div class="pic ${it.status==='tasted'?'t':''}${picCls(it)}">${pic(it)}${cardPhoto(it)}${starBadge(it.stars)}${fill}</div><div><b>${esc(it.name)}</b><span>${esc(sub)}</span>${foot}</div></button>`;
 }
 function grid(l,view){
   if(!l.length)return'';
@@ -858,7 +979,7 @@ function vSettings(){
   <div class="gh">Neue Flaschen</div><div class="group"><div class="row col"><span>Standardgröße</span>${opt('bottle',[500,700,1000])}</div></div><p class="gf">Wird beim Anlegen vorgeschlagen. Wein startet immer mit 0,75 l.</p>
   <div class="gh">Was trinke ich heute?</div><div class="group"><label class="row"><span class="k">Verschlossene einbeziehen</span><input type="checkbox" class="switch" id="p_pick" ${prefs.pickClosed?'checked':''}></label><div class="row col"><span>Diese Getränkearten vorschlagen</span><div class="chips pc">${CATS.map(c=>`<button class="chip" data-pcat="${c}" aria-pressed="${(prefs.pickCats||['Whisky']).includes(c)}">${c}</button>`).join('')}</div></div></div><p class="gf">Vorgeschlagen werden nur Flaschen der gewählten Arten${prefs.pickClosed?', auch verschlossene':', die schon geöffnet sind'}. Mehrere Arten gleichzeitig sind möglich.</p>
   <div class="gh">Darstellung</div><div class="group"><label class="row"><span class="k">Start-Animation</span><input type="checkbox" class="switch" id="p_splash" ${prefs.splash!==false?'checked':''}></label></div>
-  <div class="gh">Datensicherung</div><div class="group"><button class="row act chev" id="bExp"><span class="k" style="color:inherit">Jetzt sichern</span><span class="v">${prefs.lastBackup?'zuletzt '+fmtDate(prefs.lastBackup):'noch nie'}</span></button><button class="row act chev" id="bImp"><span class="k" style="color:inherit">Aus Datei wiederherstellen</span></button><div class="row col"><span>Erinnerung</span><div class="seg">${[[7,'Wöchentlich'],[30,'Monatlich'],[0,'Aus']].map(([v,t])=>`<button data-pref="backupEvery" data-val="${v}" aria-pressed="${prefs.backupEvery===v}">${t}</button>`).join('')}</div></div></div><p class="gf">${STANDALONE?'Deine Daten liegen nur auf diesem Gerät. Die Sicherung erstellt eine Datei – auf dem iPhone wählst du im Teilen-Menü „In Dateien sichern“. Wiederherstellen ersetzt alle Daten auf diesem Gerät.':'In dieser Claude-Version liegen deine Daten in deinem Konto. Die Sicherungsdatei brauchst du für die installierte Web-App.'}</p>
+  <div class="gh">Datensicherung</div><div class="group"><button class="row act chev" id="bExp"><span class="k" style="color:inherit">Jetzt sichern</span><span class="v">${prefs.lastBackup?'zuletzt '+fmtDate(prefs.lastBackup):'noch nie'}</span></button><button class="row act chev" id="bImp"><span class="k" style="color:inherit">Aus Datei wiederherstellen</span></button><div class="row col"><span>Erinnerung</span><div class="seg">${[[7,'Wöchentlich'],[30,'Monatlich'],[0,'Aus']].map(([v,t])=>`<button data-pref="backupEvery" data-val="${v}" aria-pressed="${prefs.backupEvery===v}">${t}</button>`).join('')}</div></div></div><p class="gf">${STANDALONE?'Deine Daten liegen nur auf diesem Gerät. Die Sicherung erstellt eine Datei mit allen Einträgen und Fotos – auf dem iPhone wählst du im Teilen-Menü „In Dateien sichern“. Wiederherstellen ersetzt alle Daten auf diesem Gerät.':'In dieser Claude-Version liegen deine Daten in deinem Konto. Die Sicherungsdatei brauchst du für die installierte Web-App.'}</p>
   <div class="gh">Daten</div><div class="group"><button class="row act chev" id="imp"><span class="k" style="color:inherit">CSV importieren</span></button><button class="row act chev" id="exp"><span class="k" style="color:inherit">Als CSV kopieren</span></button></div><p class="gf">${mode==='db'?'Alles ist in deinem Konto gespeichert und auf all deinen Geräten gleich.':'Gespeichert auf diesem Gerät.'} ${items.length} Einträge, ${drinks.length} Gläser im Verlauf.</p>
   `;
 }
@@ -870,6 +991,7 @@ function render(){
   const focus=document.activeElement?.id==='q',pos=focus?document.activeElement.selectionStart:0;
   $('#main').innerHTML=`<div class="view${rise?' rise enter':''}"><h1 class="lt">${title}</h1>${({collection:vCollection,tasted:vTasted,log:vLog,wish:vWish,stats:vStats,settings:vSettings})[tab]()}</div>`;
   if(!loading)rise=false;
+  loadThumbs();
   initSegs($('#main'));if(tab==='stats'&&seg==='know')fitSay();
   if(focus){const i=$('#q');i.focus();i.setSelectionRange(pos,pos)}
   if(sheetFor&&!pouring&&!holdSheet&&!$('#sheet form')&&!$('#botForm')&&!$('#ebForm')){const st=$('#sheetBody').scrollTop;showDetail(sheetFor,true);$('#sheetBody').scrollTop=st}
@@ -890,7 +1012,7 @@ function openSheet(title,html,nav={}){
   if(!sheetOpen){sheetOpen=true;SH.classList.add('open');SC.classList.add('on');if(sy==null||sy<=0)setSheetY(sH());animSheet(0,{response:.42})}
 }
 function closeSheet(){
-  if(!sheetOpen)return;sheetOpen=false;sheetFor=null;draft=null;addBot=false;pourMl=null;SC.classList.remove('on');
+  if(!sheetOpen)return;sheetOpen=false;sheetFor=null;dropPhoto(draft?.v?.f_photo);draft=null;addBot=false;pourMl=null;SC.classList.remove('on');
   animSheet(sH()+10,{response:.32,v:arguments[0]||0,done:()=>{if(!sheetOpen){SH.classList.remove('open');$('#sheetBody').innerHTML=''}}});
 }
 /* drag sheet by its header – 1:1, velocity handoff, momentum projection */
@@ -951,7 +1073,16 @@ function botRow(b,i,it){
   ${b.state!=='leer'?`<label class="fl">Füllstand<input type="range" min="0" max="100" step="5" value="${f}" data-fill="${i}" aria-label="Füllstand"><b id="fv${i}">${b.guess?'≈':''}${f} %</b></label>`:''}
   <div class="bb">${acts}<button data-ebot="${i}">Daten bearbeiten</button><button class="d" data-delbot="${i}">Entfernen</button></div></div>`;
 }
-const botForm=it=>`<div id="botForm"><label class="row"><span class="k">Gekauft am</span><input id="nb_bought" type="date" value="${today()}"></label><label class="row"><span class="k">Zustand</span><select id="nb_state"><option value="zu">verschlossen</option><option value="offen">offen</option></select></label><label class="row"><span class="k">Größe</span><select id="nb_size">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===(it.category==='Wein'?750:prefs.bottle)?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Preis €</span><input id="nb_price" type="number" inputmode="decimal" step="any" placeholder="optional" value="${esc(it.price??'')}"></label><label class="row"><span class="k">Gekauft bei</span><input id="nb_where" placeholder="Laden oder Person"></label><label class="row"><span class="k">Bezeichnung</span><input id="nb_label" placeholder="optional"></label><button class="row act" id="nb_save" style="font-weight:600">Flasche hinzufügen</button><button class="row act" id="nb_cancel" style="color:var(--mute)">Abbrechen</button></div>`;
+const stateRows=p=>`<label class="row"><span class="k">Zustand</span><select id="${p}state"><option value="zu">verschlossen</option><option value="offen">offen</option></select></label><div class="row"><label class="fl">Füllstand<input type="range" id="${p}fill" min="5" max="100" step="5" value="100"><b id="${p}fv">100 %</b></label></div><label class="row" id="${p}orow" hidden><span class="k">Geöffnet am</span><input id="${p}opened" type="date" value="${today()}"></label>`;
+/* Regler unter 100 % heißt offen; „verschlossen“ heißt wieder voll */
+function syncState(p,from){
+  const st=$('#'+p+'state'),fi=$('#'+p+'fill');if(!st)return;
+  if(from==='fill'&&+fi.value<100)st.value='offen';
+  if(from==='state'&&st.value==='zu')fi.value=100;
+  $('#'+p+'fv').textContent=fi.value+' %';$('#'+p+'orow').hidden=st.value!=='offen';
+}
+const badDates=(st,bought,opened)=>st==='offen'&&opened&&bought&&opened<bought;
+const botForm=it=>`<div id="botForm"><label class="row"><span class="k">Gekauft am</span><input id="nb_bought" type="date" value="${today()}"></label>${stateRows('nb_')}<label class="row"><span class="k">Größe</span><select id="nb_size">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===(it.category==='Wein'?750:prefs.bottle)?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Preis €</span><input id="nb_price" type="number" inputmode="decimal" step="any" placeholder="optional" value="${esc(it.price??'')}"></label><label class="row"><span class="k">Gekauft bei</span><input id="nb_where" placeholder="Laden oder Person"></label><label class="row"><span class="k">Bezeichnung</span><input id="nb_label" placeholder="optional"></label><button class="row act" id="nb_save" style="font-weight:600">Flasche hinzufügen</button><button class="row act" id="nb_cancel" style="color:var(--mute)">Abbrechen</button></div>`;
 function pourBox(it){
   const b=current(it);if(!b)return'';
   const opts=it.category==='Wein'?[100,150,200]:[20,40,50];
@@ -970,7 +1101,7 @@ function showDetail(id,quiet){
   const bs=bots(it),cb=current(it);
   const addLabel=it.status==='collection'?(shelf(it).length?'Weitere Flasche hinzufügen':'Wieder gekauft – Flasche hinzufügen'):'Gekauft – Flasche hinzufügen';
   openSheet(it.name||'Whisky',`
-  <div class="dhead${quiet?'':' rise'}"><div class="pic ${it.status==='tasted'?'t':''}" id="dpic">${pic(it)}${it.status==='collection'&&cb?`<span class="fp" id="dfp">${cb.guess?'≈':''}${Math.round(fillOf(cb,it)*100)} %</span>`:''}</div><div><span class="status ${st[1]}">${st[0]}</span><h3>${esc(it.name)}</h3>
+  <div class="dhead${quiet?'':' rise'}${it.photo?' ph':''}"><div class="pic ${it.status==='tasted'?'t':''}" id="dpic">${pic(it)}${it.status==='collection'&&cb?`<span class="fp" id="dfp">${cb.guess?'≈':''}${Math.round(fillOf(cb,it)*100)} %</span>`:''}${it.photo?`<button class="phb" id="phOpen" aria-label="Foto vergrößern"><img alt="Eigenes Foto von ${esc(it.name)}" decoding="sync"></button>`:''}<button class="phadd phx" id="phAdd" aria-label="Foto hinzufügen" ${it.photo?'hidden':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg></button></div><div><span class="status ${st[1]}">${st[0]}</span><h3>${esc(it.name)}</h3>
   <div class="srate">${starRow(it.stars,true)}<small>${it.stars?STARS[it.stars]:'Noch nicht bewertet – tippe auf einen Stern'}</small></div></div></div>
   ${it.status==='collection'?pourBox(it):''}
   ${empty&&avgOpenDays(it)!=null?(()=>{const ds=bots(it).map(openDays).filter(x=>x!=null);return `<div class="obox"><b>${tage(avgOpenDays(it))}</b><span>${ds.length>1?`im Schnitt vom Öffnen bis leer · ${ds.length} Flaschen (${Math.min(...ds)}–${Math.max(...ds)} Tage)`:'vom Öffnen bis die Flasche leer war'}</span></div>`})():''}
@@ -980,6 +1111,7 @@ function showDetail(id,quiet){
   ${priceHist(it)}
   <div class="gh">Flaschen${bs.length?`<b>${bs.length}</b>`:''}</div><div class="group">${bs.map((b,i)=>botRow(b,i,it)).join('')}${addBot?botForm(it):`<button class="row act" id="addBot">＋ ${addLabel}</button>`}</div>
   <div class="group" style="margin-top:24px"><button class="row act chev" id="edit"><span class="k" style="color:inherit">Bearbeiten</span></button>${it.status==='tasted'?'<button class="row act chev" data-move="wish"><span class="k" style="color:inherit">Auf die Wunschliste</span></button>':''}${it.status==='wish'?'<button class="row act chev" data-move="tasted"><span class="k" style="color:inherit">Als probiert markieren</span></button>':''}<button class="row act del" id="del">Eintrag löschen</button></div>`,{keep:quiet});
+  if(it.photo)loadPhoto($('#phOpen img'),it.photo,()=>{if(sheetFor!==id||!$('#phOpen'))return;$('#phOpen').remove();$('.dhead').classList.remove('ph');$('#phAdd').hidden=false});
 }
 
 /* pouring */
@@ -1031,36 +1163,40 @@ function showForm(it,status){
   const sw=(id,label,on)=>`<label class="row"><span class="k">${label}</span><input type="checkbox" class="switch" id="f_${id}" ${on?'checked':''}></label>`;
   openSheet(it?'Bearbeiten':'Neuer Eintrag',`<form id="form" data-s="${x.status}" data-id="${esc(x.id||'')}">
   <div class="seg" role="group" aria-label="Wohin?">${[['collection','Sammlung'],['tasted','Probiert'],['wish','Wunschliste']].map(([v,t])=>`<button type="button" data-s="${v}" aria-pressed="${v===x.status}">${t}</button>`).join('')}</div>
-  <div class="group"><label class="row full"><input id="f_name" value="${esc(x.name??'')}" placeholder="Name" aria-label="Name" autocomplete="off"></label><div class="row"><span class="k">Bewertung</span><input type="hidden" id="f_stars" value="${x.stars||''}">${starRow(x.stars,true)}</div></div>
+  <div class="group"><label class="row full"><input id="f_name" value="${esc(x.name??'')}" placeholder="Name" aria-label="Name" autocomplete="off"></label><div class="row"><span class="k">Bewertung</span><input type="hidden" id="f_stars" value="${x.stars||''}">${starRow(x.stars,true)}</div><div class="row phf phx"><span class="k">Foto</span><input type="hidden" id="f_photo" value="${esc(x.photo||'')}"><img id="f_phimg" alt="Eigenes Foto" hidden><button type="button" class="lnk d" id="f_phdel" hidden>Entfernen</button><button type="button" class="lnk" id="f_phadd">Hinzufügen</button></div></div>
   <div class="gh">Details</div><div class="group">
   ${sel('category','Kategorie',CATS,x.category||'Whisky')}${sel('type','Typ',TYPES,x.type)}${sel('region','Region',REGIONS,x.region)}
   ${inp('distillery','Brennerei','text','optional')}${inp('abv','Alkohol %','number','–')}${inp('price','Preis €','number','–')}${inp('info','Fass & Info','text','z. B. Sherry-Finish')}
   ${sw('colored','Mit Farbstoff',x.colored)}${sw('chill','Kühlgefiltert',x.chillFiltered)}</div>
-  ${!it?`<div class="only-c"><div class="gh">Flasche</div><div class="group"><label class="row"><span class="k">Gekauft am</span><input id="f_bought" type="date" value="${today()}"></label><label class="row"><span class="k">Zustand</span><select id="f_bstate"><option value="zu">verschlossen</option><option value="offen">offen</option></select></label><label class="row"><span class="k">Größe</span><select id="f_bsize">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===prefs.bottle?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Gekauft bei</span><input id="f_where" placeholder="Laden oder Person"></label></div></div>`:''}
+  ${!it?`<div class="only-c"><div class="gh">Flasche</div><div class="group"><label class="row"><span class="k">Gekauft am</span><input id="f_bought" type="date" value="${today()}"></label>${stateRows('f_b')}<label class="row"><span class="k">Größe</span><select id="f_bsize">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===prefs.bottle?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Gekauft bei</span><input id="f_where" placeholder="Laden oder Person"></label></div></div>`:''}
   <div class="only-t"><div class="gh">Verkostung</div><div class="group">${inp('tastedAt','Probiert am','date')}${inp('place','Wo','text','Bar, Tasting …')}</div></div>
   <div class="gh">Aroma</div><div class="group"><div class="bars">${AX.map(([k,t])=>`<label class="ax"><span>${t}</span><input type="range" id="a_${k}" min="0" max="5" value="${x.aroma?.[k]||0}"><b id="av_${k}">${x.aroma?.[k]||0}</b></label>`).join('')}</div></div>${x.aromaAuto?'<p class="gf">Aus deinen Notizen geschätzt. Sobald du einen Regler bewegst, gilt deine Einschätzung.</p>':''}
   <div class="gh">Notizen</div><div class="group">${ta('nose','Nase')}${ta('palate','Gaumen')}${ta('finish','Abgang')}${ta('note','Meinung & Notizen')}</div>
   </form>`,{left:`<button class="nb l" data-cancel>Abbrechen</button>`,right:`<button class="nb r b" type="submit" form="form">Sichern</button>`});
   if(draft){for(const[k,v]of Object.entries(draft.v||{})){const e=document.getElementById(k);if(e){if(e.type==='checkbox')e.checked=v;else e.value=v}}setSeg(draft.s);paintStars($('#form .stars'),+$('#f_stars').value)}
+  syncState('f_b');paintFormPhoto();
 }
 function paintStars(el,n){el?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=n))}
 function setSeg(s){const fm=$('#form');if(!fm||!s)return;fm.dataset.s=s;const b=fm.querySelector(`.seg button[data-s="${s}"]`);if(b)selectSeg(b);if(s==='tasted'&&$('#f_tastedAt')&&!$('#f_tastedAt').value&&!fm.dataset.id)$('#f_tastedAt').value=today()}
 function formValues(){const o={};$('#form')?.querySelectorAll('input,select,textarea').forEach(e=>{if(e.id)o[e.id]=e.type==='checkbox'?e.checked:e.value});return o}
 let aroTouched=false;
-function submitForm(e){
+async function submitForm(e){
   e.preventDefault();
-  const fm=$('#form'),v=formValues(),old=items.find(x=>x.id===fm.dataset.id);
+  const fm=$('#form');if(photoBusy){toast('Foto wird noch gespeichert …');await photoBusy;if(fm!==$('#form')||!sheetOpen)return}
+  const v=formValues(),old=items.find(x=>x.id===fm.dataset.id);
   const name=v.f_name.trim();if(!name){$('#f_name').focus();toast('Bitte einen Namen eingeben');return}
+  if(!old&&fm.dataset.s==='collection'&&badDates(v.f_bstate,v.f_bought,v.f_bopened)){$('#f_bopened').focus();toast('Geöffnet liegt vor dem Kaufdatum');return}
   const num=s=>s===''||s==null?null:+String(s).replace(',','.');
   const it={...(old?clone(old):{id:uid(),created:Date.now(),bottles:[]}),status:fm.dataset.s,name,stars:+v.f_stars||null,category:v.f_category||'Whisky',type:v.f_type,region:v.f_region,distillery:v.f_distillery.trim(),abv:num(v.f_abv),price:num(v.f_price),info:v.f_info.trim(),colored:v.f_colored,chillFiltered:v.f_chill,tastedAt:v.f_tastedAt||'',place:(v.f_place||'').trim(),nose:v.f_nose,palate:v.f_palate,finish:v.f_finish,note:v.f_note};
-  delete it.tier;
+  delete it.tier;if(v.f_photo)it.photo=v.f_photo;else delete it.photo;
   if(!old||aroTouched){it.aroma=Object.fromEntries(AX.map(([k])=>[k,+v['a_'+k]]));delete it.aromaAuto}
-  if(!old&&it.status==='collection'){const sz=+v.f_bsize||700;it.bottles=[{state:v.f_bstate||'zu',bought:v.f_bought||'',opened:v.f_bstate==='offen'?today():'',empty:'',where:(v.f_where||'').trim(),label:'',size:sz,left:sz,price:it.price}]}
+  if(!old&&it.status==='collection'){const sz=+v.f_bsize||700;it.bottles=[{state:v.f_bstate||'zu',bought:v.f_bought||'',opened:v.f_bstate==='offen'?v.f_bopened||'':'',empty:'',where:(v.f_where||'').trim(),label:'',size:sz,left:v.f_bstate==='offen'?Math.round(sz*v.f_bfill/100):sz,price:it.price}]}
   if(old&&old.status!=='collection'&&it.status==='collection'&&!shelf(it).length){const sz=it.category==='Wein'?750:prefs.bottle;it.bottles=[...bots(it),{state:'zu',bought:today(),opened:'',empty:'',where:'',label:'',size:sz,left:sz}]}
   if(old&&bots(it).length&&it.status!=='collection'){it.bottles=bots(it).map(b=>b.state==='leer'?b:{...b,state:'leer',left:0,empty:b.empty||today()});it.status='collection';setTimeout(()=>toast('Flaschen als leer markiert – bleibt in deiner Sammlung'),2300)}
   const nk=x=>(x||'').toLowerCase().replace(/[^a-z0-9äöüß]+/g,'');
   const wishDup=!old&&it.status==='collection'?items.filter(x=>x.status==='wish'&&nk(x.name)===nk(it.name)):[];
-  put(it);wishDup.forEach(w=>remove(w.id));draft=null;aroTouched=false;tab=it.status;rise=true;closeSheet();render();
+  if(!it.photo){const w=wishDup.find(w=>w.photo);if(w)it.photo=w.photo}
+  put(it).then(ok=>{if(ok&&old?.photo!==it.photo)dropPhoto(old?.photo)});wishDup.forEach(w=>remove(w.id).then(ok=>ok&&dropPhoto(w.photo)));draft=null;aroTouched=false;tab=it.status;rise=true;closeSheet();render();
   if(wishDup.length)toast('Angelegt – von der Wunschliste genommen',()=>wishDup.forEach(w=>put(clone(w))));else toast(old?'Gespeichert':'Angelegt');
 }
 function move(id,to){
@@ -1080,10 +1216,12 @@ const daysSince=d=>d?Math.floor((Date.now()-new Date(d+'T12:00').getTime())/864e
 const backupDue=()=>STANDALONE&&prefs.backupEvery>0&&items.length>0&&daysSince(prefs.lastBackup)>=prefs.backupEvery;
 async function exportBackup(){
   const name=`dram-sicherung-${today()}.json`;
-  const json=JSON.stringify({app:'dram',format:1,exportedAt:new Date().toISOString(),items,drinks,sayings:sayList(),prefs:{...prefs,lastBackup:today()}});
+  const withPh=items.filter(x=>x.photo),pics={};
+  if(STANDALONE&&photos)try{for(const x of withPh){const u=await photoUrl(x.photo);if(u)pics[x.photo]=u}}catch(e){toast('Fotos nicht lesbar – Sicherung abgebrochen');return}
+  const json=JSON.stringify({app:'dram',format:1,exportedAt:new Date().toISOString(),items,drinks,photos:pics,sayings:sayList(),prefs:{...prefs,lastBackup:today()}});
   const blob=new Blob([json],{type:'application/json'});
   const done=()=>{prefs.lastBackup=today();savePrefs();if(tab==='settings'||tab==='collection')render();toast('Sicherung erstellt')};
-  if(!STANDALONE){openSheet('Datensicherung',`<p class="note">Hier in Claude kann die Seite keine Datei speichern. Kopiere den Text und sichere ihn als Datei mit der Endung .json – oder nutze die installierte Web-App.</p><textarea class="out" readonly id="csvOut">${esc(json)}</textarea><button class="btn amb press" id="copy">Kopieren</button>`,{right:'<button class="nb r b" data-close>Fertig</button>'});return}
+  if(!STANDALONE){openSheet('Datensicherung',`<p class="note">Hier in Claude kann die Seite keine Datei speichern. Kopiere den Text und sichere ihn als Datei mit der Endung .json – oder nutze die installierte Web-App.${withPh.length?' Deine Fotos sind in diesem Text nicht enthalten.':''}</p><textarea class="out" readonly id="csvOut">${esc(json)}</textarea><button class="btn amb press" id="copy">Kopieren</button>`,{right:'<button class="nb r b" data-close>Fertig</button>'});return}
   try{
     const f=new File([blob],name,{type:'application/json'});
     if(/iphone|ipad|android/i.test(navigator.userAgent)&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'Dram-Sicherung'});done();return}
@@ -1099,6 +1237,7 @@ async function importBackup(text){
   if(!d||d.app!=='dram'||!Array.isArray(d.items)){toast('Das ist keine Dram-Sicherung');return}
   if(!STANDALONE){toast('Wiederherstellen geht in der installierten Web-App');return}
   const old={items:clone(items),drinks:clone(drinks),prefs:{...prefs}};
+  if(photos&&d.photos&&typeof d.photos==='object')try{for(const[k,u]of Object.entries(d.photos))if(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u))await photos.set(k,u)}catch(e){toast('Kein Platz für die Fotos – nichts geändert');return}
   if(Array.isArray(d.sayings)){sayings=d.sayings;lsSet(SKEY,sayings)}
   await replaceAll(d.items,Array.isArray(d.drinks)?d.drinks:[],{...(d.prefs||{}),lastBackup:d.prefs?.lastBackup||''});
   tab='collection';rise=true;render();scrollTo(0,0);
@@ -1163,8 +1302,8 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab
 $('#addBtn').addEventListener('click',()=>showForm(null,['stats','log','settings'].includes(tab)?'collection':tab));
 SC.addEventListener('click',()=>closeSheet());
 $('#pour').addEventListener('click',closePour);
-$('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet();if(e.target.closest('[data-cancel]')){const id=$('#form')?.dataset.id;draft=null;if(id&&items.some(x=>x.id===id))showDetail(id,true);else closeSheet()}});
-addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape')closeSheet()});
+$('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet();if(e.target.closest('[data-cancel]')){const id=$('#form')?.dataset.id;dropPhoto(draft?.v?.f_photo);draft=null;if(id&&items.some(x=>x.id===id))showDetail(id,true);else closeSheet()}});
+addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape'){if(photoView)closePhoto();else closeSheet()}});
 /* press feedback on pointer-down */
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('.press');if(p){p.classList.add('down');const up=()=>{p.classList.remove('down');removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}},{passive:true});
 $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='snew'){e.preventDefault();$('#sadd').click()}if(e.key==='Enter'&&e.target.classList.contains('sayin')){e.preventDefault();e.target.blur()}});
@@ -1191,6 +1330,13 @@ $('#main').addEventListener('click',e=>{
   if(e.target.closest('#exp'))exportCSV();
   if(e.target.closest('#pick')){const pool=pickPool();const p=pool[Math.floor(Math.random()*pool.length)];if(p)showDetail(p.id);else toast('Keine passende Flasche im Regal');return}
 });
+$('#pfile').addEventListener('change',e=>takePhoto(e.target.files[0]));
+$('#phv').addEventListener('click',e=>{
+  const it=items.find(x=>x.id===photoView);
+  if(e.target.closest('#phChange')){if(it)choosePhoto(it.id);return}
+  if(e.target.closest('#phDel')){if(it)setPhoto(it,null,'Foto entfernt');return}
+  closePhoto();
+});
 $('#bfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;importBackup(await f.text());e.target.value=''});
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;importCSV(await f.text());e.target.value=''});
 const sb=$('#sheetBody');
@@ -1199,6 +1345,10 @@ sb.addEventListener('click',async e=>{
   const s=e.target.closest('.seg button[data-s]');if(s){setSeg(s.dataset.s);return}
   const star=e.target.closest('[data-star]');if(star){const n=+star.dataset.star;if($('#form')){const cur=+$('#f_stars').value;const v=cur===n?0:n;$('#f_stars').value=v||'';paintStars(star.parentElement,v);draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()}}else{const it=clone(items.find(x=>x.id===sheetFor));it.stars=it.stars===n?null:n;delete it.tier;paintStars(star.parentElement,it.stars||0);const sm=$('.srate small');if(sm)sm.textContent=it.stars?STARS[it.stars]:'Noch nicht bewertet – tippe auf einen Stern';holdSheet=true;put(it);holdSheet=false;toast(it.stars?it.stars+' '+(it.stars===1?'Stern':'Sterne'):'Bewertung entfernt')}return}
   const dp=e.target.closest('#doPour');if(dp){pour(sheetFor,+dp.dataset.amount);return}
+  if(e.target.closest('#phOpen')){openPhoto(items.find(x=>x.id===sheetFor));return}
+  if(e.target.closest('#phAdd')){choosePhoto(sheetFor);return}
+  if(e.target.closest('#f_phadd')){choosePhoto('form');return}
+  if(e.target.closest('#f_phdel')){const was=$('#f_photo').value;$('#f_photo').value='';draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()};paintFormPhoto();dropPhoto(was);return}
   if(e.target.closest('#edit')){showForm(items.find(x=>x.id===sheetFor));return}
   const m=e.target.closest('[data-move]');if(m){move(sheetFor,m.dataset.move);return}
   const bb=e.target.closest('[data-bot]');if(bb){setBottle(+bb.dataset.bot,bb.dataset.to);return}
@@ -1208,14 +1358,15 @@ sb.addEventListener('click',async e=>{
   const db2=e.target.closest('[data-delbot]');if(db2){const old=clone(items.find(x=>x.id===sheetFor));const it=clone(old),ch=reindexDrinks(old,+db2.dataset.delbot),was=ch.map(c=>drinks.find(d=>d.id===c.id));it.bottles.splice(+db2.dataset.delbot,1);if(!it.bottles.length&&it.status==='collection')it.status='tasted';put(it);if(ch.length)setDrinks(ch);toast('Flasche entfernt',()=>{put(old);if(was.length)setDrinks(was)});return}
   if(e.target.closest('#addBot')){addBot=true;showDetail(sheetFor,true);$('#botForm')?.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(e.target.closest('#nb_cancel')){addBot=false;showDetail(sheetFor,true);return}
-  if(e.target.closest('#nb_save')){const old0=items.find(x=>x.id===sheetFor);const it=clone(old0);const st=$('#nb_state').value,sz=+$('#nb_size').value,pr=$('#nb_price').value;it.bottles=[...bots(it),{state:st,bought:$('#nb_bought').value,opened:st==='offen'?today():'',empty:'',where:$('#nb_where').value.trim(),label:$('#nb_label').value.trim(),size:sz,left:sz,price:pr===''?null:+pr.replace(',','.')}];const wasWish=old0.status==='wish';it.status='collection';addBot=false;put(it);showDetail(it.id);toast(wasWish?'Gekauft – jetzt in deiner Sammlung, nicht mehr auf der Wunschliste':'Flasche ins Regal gestellt');return}
-  const d=e.target.closest('#del');if(d){const old=clone(items.find(x=>x.id===sheetFor));closeSheet();remove(old.id);toast('„'+old.name+'“ gelöscht',()=>put(old));return}
+  if(e.target.closest('#nb_save')){if(badDates($('#nb_state').value,$('#nb_bought').value,$('#nb_opened').value)){toast('Geöffnet liegt vor dem Kaufdatum');return}const old0=items.find(x=>x.id===sheetFor);const it=clone(old0);const st=$('#nb_state').value,sz=+$('#nb_size').value,pr=$('#nb_price').value;it.bottles=[...bots(it),{state:st,bought:$('#nb_bought').value,opened:st==='offen'?$('#nb_opened').value:'',empty:'',where:$('#nb_where').value.trim(),label:$('#nb_label').value.trim(),size:sz,left:st==='offen'?Math.round(sz*$('#nb_fill').value/100):sz,price:pr===''?null:+pr.replace(',','.')}];const wasWish=old0.status==='wish';it.status='collection';addBot=false;put(it);showDetail(it.id);toast(wasWish?'Gekauft – jetzt in deiner Sammlung, nicht mehr auf der Wunschliste':'Flasche ins Regal gestellt');return}
+  const d=e.target.closest('#del');if(d){const old=clone(items.find(x=>x.id===sheetFor));closeSheet();remove(old.id).then(ok=>ok&&dropPhoto(old.photo));toast('„'+old.name+'“ gelöscht',()=>put(old));return}
   if(e.target.closest('#copy')){try{await navigator.clipboard.writeText($('#csvOut').value);toast('Kopiert')}catch(err){$('#csvOut').select();toast('Markiert – jetzt kopieren')}}
 });
 sb.addEventListener('input',e=>{
   const t=e.target;
   if(t.id?.startsWith('a_')){$('#av_'+t.id.slice(2)).textContent=t.value;aroTouched=true}
   if(t.dataset.fill!=null){const i=+t.dataset.fill;$('#fv'+i).textContent=t.value+' %';const it=items.find(x=>x.id===sheetFor);if(it&&current(it)===it.bottles[i]){const g=document.querySelector('#dpic .liq');if(g)g.style.transform=`translateY(${liqY(t.value/100)}px)`;const fp=$('#dfp');if(fp)fp.textContent=t.value+' %'}}
+  const sp=t.id?.match(/^(f_b|nb_)(state|fill)$/);if(sp)syncState(sp[1],sp[2]);
   if($('#form'))draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()};
 });
 sb.addEventListener('change',e=>{const t=e.target;if(t.dataset.fill!=null){const it=clone(items.find(x=>x.id===sheetFor));const b=it.bottles[+t.dataset.fill];b.left=Math.round(sizeOf(b,it)*t.value/100);b.guess=false;if(b.state==='zu'&&+t.value<100){b.state='offen';b.opened=b.opened||today()}if(b.left<=0){b.state='leer';b.empty=today()}put(it);toast('Füllstand '+t.value+' %')}});

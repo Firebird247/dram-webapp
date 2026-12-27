@@ -376,6 +376,19 @@ body:not(.photos) .phx{display:none!important}
 #phv div{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-top:12px}
 #phv button{min-height:44px;padding:0 14px;font-size:.9375rem;border-radius:999px;background:rgba(255,255,255,.14);font-weight:600}
 #phv button.d{color:#ff8a7e}
+#scan{position:fixed;inset:0;z-index:46;display:none;grid-template-rows:minmax(0,1fr) auto;background:#0c0603;color:#f6e8d6;padding-top:env(safe-area-inset-top)}
+#scan.on{display:grid;animation:pin .2s ease}
+#scan .cam{position:relative;overflow:hidden;display:grid;place-items:center}
+#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scan .aim{position:relative;width:min(80%,360px);height:150px;border:2px solid rgba(255,255,255,.85);border-radius:16px;box-shadow:0 0 0 200vmax rgba(12,6,3,.45)}
+#scan.nocam video,#scan.nocam .aim{display:none}
+#scanMsg{position:absolute;left:16px;right:16px;bottom:14px;margin:0;text-align:center;font-size:.9375rem;line-height:1.4;text-shadow:0 1px 6px #000}
+#scan.nocam #scanMsg{position:static;padding:0 24px}
+#scan form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;max-width:620px;width:100%;margin:0 auto;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#scan input{min-height:46px;min-width:0;border:0;border-radius:12px;padding:0 14px;font-size:1.0625rem;background:rgba(255,255,255,.14);color:#fff}
+#scan input::placeholder{color:rgba(246,232,214,.6)}
+#scan button{min-height:46px;padding:0 16px;font-size:.9375rem;border-radius:12px;background:rgba(255,255,255,.14);font-weight:600;color:inherit}
+#scan button:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -417,6 +430,8 @@ body:not(.photos) .phx{display:none!important}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="pfile" accept="image/*" hidden>
 <div id="phv" role="dialog" aria-modal="true" aria-label="Foto"><img alt="Eigenes Foto"><div><button type="button" id="phChange" class="phx">Foto ändern</button><button type="button" id="phDel" class="phx d">Foto entfernen</button><button type="button" id="phClose">Schließen</button></div></div>
+<div id="scan" role="dialog" aria-modal="true" aria-label="Barcode scannen"><div class="cam"><video playsinline muted></video><div class="aim"></div><p id="scanMsg" role="status"></p></div><form><input id="scanNo" inputmode="numeric" autocomplete="off" placeholder="oder Nummer eintippen" aria-label="Barcode-Nummer"><button type="submit" id="scanGo">Suchen</button><button type="button" id="scanPic">Foto vom Barcode</button><button type="button" id="scanX">Abbrechen</button></form></div>
+<input type="file" id="scanFile" accept="image/*" hidden>
 <div id="pour" aria-hidden="true"></div>
 <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
 <input type="file" id="bfile" accept=".json,application/json" hidden>
@@ -1163,6 +1178,7 @@ function showForm(it,status){
   const sw=(id,label,on)=>`<label class="row"><span class="k">${label}</span><input type="checkbox" class="switch" id="f_${id}" ${on?'checked':''}></label>`;
   openSheet(it?'Bearbeiten':'Neuer Eintrag',`<form id="form" data-s="${x.status}" data-id="${esc(x.id||'')}">
   <div class="seg" role="group" aria-label="Wohin?">${[['collection','Sammlung'],['tasted','Probiert'],['wish','Wunschliste']].map(([v,t])=>`<button type="button" data-s="${v}" aria-pressed="${v===x.status}">${t}</button>`).join('')}</div>
+  ${STANDALONE&&!it?`<div class="group"><button type="button" class="row act chev" id="f_scan"><span class="k" style="color:inherit">Barcode scannen<span class="sub">Optional: füllt Felder und Foto vor, wenn die Flasche bekannt ist</span></span></button></div><input type="hidden" id="f_ean"><p class="gf" id="scanInfo" role="status" hidden></p><div style="height:14px"></div>`:''}
   <div class="group"><label class="row full"><input id="f_name" value="${esc(x.name??'')}" placeholder="Name" aria-label="Name" autocomplete="off"></label><div class="row"><span class="k">Bewertung</span><input type="hidden" id="f_stars" value="${x.stars||''}">${starRow(x.stars,true)}</div><div class="row phf phx"><span class="k">Foto</span><input type="hidden" id="f_photo" value="${esc(x.photo||'')}"><img id="f_phimg" alt="Eigenes Foto" hidden><button type="button" class="lnk d" id="f_phdel" hidden>Entfernen</button><button type="button" class="lnk" id="f_phadd">Hinzufügen</button></div></div>
   <div class="gh">Details</div><div class="group">
   ${sel('category','Kategorie',CATS,x.category||'Whisky')}${sel('type','Typ',TYPES,x.type)}${sel('region','Region',REGIONS,x.region)}
@@ -1174,7 +1190,7 @@ function showForm(it,status){
   <div class="gh">Notizen</div><div class="group">${ta('nose','Nase')}${ta('palate','Gaumen')}${ta('finish','Abgang')}${ta('note','Meinung & Notizen')}</div>
   </form>`,{left:`<button class="nb l" data-cancel>Abbrechen</button>`,right:`<button class="nb r b" type="submit" form="form">Sichern</button>`});
   if(draft){for(const[k,v]of Object.entries(draft.v||{})){const e=document.getElementById(k);if(e){if(e.type==='checkbox')e.checked=v;else e.value=v}}setSeg(draft.s);paintStars($('#form .stars'),+$('#f_stars').value)}
-  syncState('f_b');paintFormPhoto();
+  syncState('f_b');paintFormPhoto();scanBase=formValues();
 }
 function paintStars(el,n){el?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=n))}
 function setSeg(s){const fm=$('#form');if(!fm||!s)return;fm.dataset.s=s;const b=fm.querySelector(`.seg button[data-s="${s}"]`);if(b)selectSeg(b);if(s==='tasted'&&$('#f_tastedAt')&&!$('#f_tastedAt').value&&!fm.dataset.id)$('#f_tastedAt').value=today()}
@@ -1188,7 +1204,7 @@ async function submitForm(e){
   if(!old&&fm.dataset.s==='collection'&&badDates(v.f_bstate,v.f_bought,v.f_bopened)){$('#f_bopened').focus();toast('Geöffnet liegt vor dem Kaufdatum');return}
   const num=s=>s===''||s==null?null:+String(s).replace(',','.');
   const it={...(old?clone(old):{id:uid(),created:Date.now(),bottles:[]}),status:fm.dataset.s,name,stars:+v.f_stars||null,category:v.f_category||'Whisky',type:v.f_type,region:v.f_region,distillery:v.f_distillery.trim(),abv:num(v.f_abv),price:num(v.f_price),info:v.f_info.trim(),colored:v.f_colored,chillFiltered:v.f_chill,tastedAt:v.f_tastedAt||'',place:(v.f_place||'').trim(),nose:v.f_nose,palate:v.f_palate,finish:v.f_finish,note:v.f_note};
-  delete it.tier;if(v.f_photo)it.photo=v.f_photo;else delete it.photo;
+  delete it.tier;if(v.f_photo)it.photo=v.f_photo;else delete it.photo;if(v.f_ean)it.ean=v.f_ean;
   if(!old||aroTouched){it.aroma=Object.fromEntries(AX.map(([k])=>[k,+v['a_'+k]]));delete it.aromaAuto}
   if(!old&&it.status==='collection'){const sz=+v.f_bsize||700;it.bottles=[{state:v.f_bstate||'zu',bought:v.f_bought||'',opened:v.f_bstate==='offen'?v.f_bopened||'':'',empty:'',where:(v.f_where||'').trim(),label:'',size:sz,left:v.f_bstate==='offen'?Math.round(sz*v.f_bfill/100):sz,price:it.price}]}
   if(old&&old.status!=='collection'&&it.status==='collection'&&!shelf(it).length){const sz=it.category==='Wein'?750:prefs.bottle;it.bottles=[...bots(it),{state:'zu',bought:today(),opened:'',empty:'',where:'',label:'',size:sz,left:sz}]}
@@ -1209,6 +1225,141 @@ function setBottle(i,to){
   if(to==='leer'){b.state='leer';b.empty=today();b.left=0}
   put(it);
   toast(to==='leer'?(shelf(it).length?'Flasche leer':'Flasche leer – bleibt in deiner Sammlung'):'Flasche geöffnet');
+}
+
+/* Barcode-Scan (optional, nur Web-App): Lesen läuft auf dem Gerät (scan/, wird erst beim Öffnen geladen).
+   Nur die Barcode-Nummer geht an Open Food Facts. Gespeichert wird erst mit „Sichern“. */
+let scanBase={},scanRun=0,scanLib=null,scanStream=null,scanCtl=null;
+const scanMsg=t=>{$('#scanMsg').textContent=t};
+function loadScanner(){
+  return scanLib||(scanLib=new Promise((ok,no)=>{const s=document.createElement('script');s.src='./scan/zxing-reader.js';s.onload=()=>ok(window.ZXingWASM);s.onerror=()=>{s.remove();no(new Error('scanner'))};document.head.append(s)})
+    .then(async z=>{await z.prepareZXingModule({overrides:{locateFile:f=>'./scan/'+f},fireImmediately:true});return z})
+    .catch(e=>{scanLib=null;throw e}));
+}
+async function readCode(z,img){
+  const r=await z.readBarcodes(img,{formats:['EAN13','EAN8','UPCA','UPCE'],tryHarder:true,maxNumberOfSymbols:1});
+  return r.length&&r[0].isValid?cleanCode(r[0].text):'';
+}
+/* Prüfziffer kontrollieren; UPC (12-stellig) wird wie üblich mit führender 0 geführt */
+function cleanCode(t){
+  let c=String(t||'').replace(/\D/g,'');if(c.length===12)c='0'+c;
+  if(c.length!==8&&c.length!==13)return'';
+  const sum=[...c].reverse().slice(1).reduce((a,d,i)=>a+d*(i%2?1:3),0);
+  return(10-sum%10)%10===+c[c.length-1]?c:'';
+}
+function stopCam(){scanStream?.getTracks().forEach(t=>t.stop());scanStream=null;$('#scan video').srcObject=null}
+function closeScan(){scanRun++;scanCtl?.abort();scanCtl=null;stopCam();$('#scan').classList.remove('on')}
+async function openScan(){
+  const run=++scanRun,el=$('#scan'),vid=$('#scan video');
+  stopCam();el.classList.add('on','nocam');$('#scanNo').value='';scanBusy(false);scanMsg('Kamera wird gestartet …');
+  let z;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('cam');
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    if(run!==scanRun){st.getTracks().forEach(t=>t.stop());return}
+    scanStream=st;vid.srcObject=st;await vid.play();
+  }catch(e){if(run===scanRun){stopCam();scanMsg('Keine Kamera verfügbar oder Zugriff nicht erlaubt. Du kannst die Nummer eintippen oder ein Foto vom Barcode nehmen.')}return}
+  if(run!==scanRun)return;
+  el.classList.remove('nocam');scanMsg('Barcode in den Rahmen halten');
+  try{z=await loadScanner()}catch(e){if(run===scanRun)scanMsg('Der Scanner ließ sich nicht laden. Tippe die Nummer unten ein.');return}
+  const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});let last='';
+  while(run===scanRun&&scanStream){
+    const w=vid.videoWidth,h=vid.videoHeight;
+    if(w&&!scanCtl){
+      const k=Math.min(1,1280/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);cx.drawImage(vid,0,0,cv.width,cv.height);
+      let c='';try{c=await readCode(z,cx.getImageData(0,0,cv.width,cv.height))}catch(e){}
+      if(run!==scanRun)return;
+      if(c&&c===last&&!scanCtl){useCode(c);return}
+      if(c)last=c;
+    }
+    await new Promise(r=>setTimeout(r,120));
+  }
+}
+function scanBusy(b){['#scanGo','#scanPic','#scanNo'].forEach(s=>$(s).disabled=b)}
+async function scanPhoto(file){
+  if(!file)return;const run=++scanRun;stopCam();$('#scan').classList.add('nocam');scanBusy(true);scanMsg('Foto wird gelesen …');
+  let c='',msg='Kein Barcode im Foto erkannt. Versuche es näher dran oder tippe die Nummer ein.';
+  try{const z=await loadScanner();c=await readCode(z,file)}catch(e){msg='Das Foto ließ sich nicht auslesen. Tippe die Nummer ein.'}
+  if(run!==scanRun)return;
+  scanBusy(false);if(c)useCode(c);else scanMsg(msg);
+}
+/* Barcode liegt vor: erst im eigenen Tagebuch nachsehen (geht offline), dann abfragen */
+async function useCode(code){
+  const run=++scanRun,fm=$('#form');stopCam();$('#scan').classList.add('nocam');
+  if(!fm||!$('#f_ean')){closeScan();return}
+  const known=items.find(x=>x.ean===code);
+  if(known){closeScan();fillScan(code,null);scanNote(`Diese Flasche steht schon in deinem Tagebuch: <b>${esc(known.name)}</b>. <button type="button" class="lnk" data-known="${esc(known.id)}">Eintrag öffnen</button>`);return}
+  scanBusy(true);scanMsg('Suche '+code+' …');
+  const ctl=scanCtl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
+  let p=null,err='';
+  try{p=await lookupCode(code,ctl.signal)}catch(e){err=navigator.onLine===false?'Kein Internet':'Open Food Facts antwortet gerade nicht'}
+  clearTimeout(timer);
+  if(run!==scanRun)return;
+  closeScan();if(fm!==$('#form'))return;
+  const f=p&&mapProduct(p),got=fillScan(code,f);
+  if(err)scanNote(esc(err)+'. Trag die Flasche einfach selbst ein, der Barcode '+code+' wird mitgespeichert.');
+  else if(!got.length&&!f?.photo)scanNote('Zu '+code+' gibt es keine Angaben. Trag die Flasche einfach selbst ein, der Barcode wird mitgespeichert.');
+  else{const say=ph=>scanNote('Von Open Food Facts: '+esc([...got,...(ph?[ph]:[])].join(', ')||'keine Angaben')+'. Bitte kurz prüfen.');
+    if(f.photo&&photos&&!$('#f_photo').value){say('Foto lädt …');scanPhotoFill(fm,f.photo).then(ok=>{if(fm===$('#form')&&$('#f_ean').value===code)say(ok?'Foto':'')})}else say('')}
+}
+function scanNote(h){const n=$('#scanInfo');if(n){n.innerHTML=h;n.hidden=false}}
+async function lookupCode(code,signal){
+  const u='https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=product_name,product_name_de,product_name_en,brands,quantity,product_quantity,categories_tags,origins_tags,nutriments,image_front_url';
+  for(let n=0;;n++){
+    const r=await fetch(u,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(r.status===404)return null;
+    if(r.ok){const j=await r.json();return j.status===1&&j.product?j.product:null}
+    if(n||r.status<500)throw new Error(r.status);
+    await new Promise(ok=>setTimeout(ok,900));
+  }
+}
+const plain=t=>{let s=String(t??'');for(let i=0;i<2;i++)s=new DOMParser().parseFromString(s.replace(/</g,'&lt;'),'text/html').body.textContent;return s.replace(/\s+/g,' ').trim()};
+/* Angaben von Open Food Facts auf die Formularfelder abbilden; Unsicheres bleibt leer */
+function mapProduct(p){
+  const tags=[].concat(p.categories_tags||[]).join(' ').toLowerCase(),nice=s=>s===s.toUpperCase()?s.toLowerCase().replace(/(^|[\s\-.])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()):s;
+  const raw=[p.product_name_de,p.product_name,p.product_name_en].map(plain).find(t=>t&&!/^(chargement|loading|laden)/i.test(t))||'';
+  const bs=plain(p.brands).split(',').map(t=>t.trim()).filter(Boolean),flat=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,''),fr=flat(raw);
+  const good=bs.filter(b=>/\p{L}/u.test(b)&&!/^(isle of|islay|speyside|highlands?)|gmbh|\bltd\b|\bb\.?v\.?$|& co|distiller|destiller|company|beverage/i.test(b));
+  const brand=nice(good.find(b=>fr.includes(flat(b)))||good[0]||'');
+  let name=raw.replace(/["„“”]/g,' ').replace(/\(?\bmin\.? ?obj\.? ?\)?/i,' ').replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|cl|l)\b/gi,' ').replace(/\d+(?:[.,]\d+)?\s*(?:%\s*(?:vol\.?)?|°|º)/gi,' ').replace(/\(\s*\)/g,' ').replace(/\s+/g,' ').replace(/^[\s,;–-]+|[\s,;–-]+$/g,'');
+  name=nice(name);
+  if(brand&&!flat(name).includes(flat(brand))&&!brand.split(/\s+/).some(w=>flat(w).length>4&&flat(name).includes(flat(w))))name=(brand+' '+name).trim();
+  const txt=(raw+' '+bs.join(' ')+' '+tags+' '+[].concat(p.origins_tags||[]).join(' ')).toLowerCase(),has=r=>r.test(txt),o={name:name.slice(0,120)};
+  const cat=/en:[\w-]*whisk|en:bourbon/.test(tags)&&!/liqueur/i.test(raw)?'Whisky':/en:[\w-]*rums?\b/.test(tags)?'Rum':/en:gins?\b/.test(tags)?'Gin':/en:tequilas?\b/.test(tags)?'Tequila':/liqueur/.test(tags+raw.toLowerCase())?'Likör':/en:[\w-]*wines?\b/.test(tags)?'Wein':/en:(hard-liquors|distilled)/.test(tags)?'Sonstiges':'';
+  if(cat)o.category=cat;
+  if(cat==='Whisky'){
+    o.type=has(/single[- ]malt/)?'Single Malt':has(/blended[- ]malt/)?'Blended Malt':has(/single[- ]grain/)?'Single Grain':has(/bourbon/)&&!has(/bourbon (cask|barrel|fass)/)?'Bourbon':has(/tennessee/)?'Tennessee':has(/\brye\b/)?'Rye':has(/canadian/)?'Canadian':has(/irish/)?'Irish Whiskey':has(/blended|\bblend\b/)?'Blend':'';
+    o.region=has(/\bislay\b/)?'Islay':has(/speyside/)?'Speyside':has(/campbeltown/)?'Campbeltown':has(/highlands?\b/)&&!has(/highland park/)?'Highlands':has(/lowlands?\b/)?'Lowlands':has(/scotch|scotland|schottland/)?'Schottland':has(/irish|en:ireland/)?'Irland':has(/bourbon-whisk|tennessee|american-whisk|en:united-states/)?'USA':has(/japan/)?'Japan':has(/canad/)?'Kanada':'';
+    if(o.type==='Single Malt')o.distillery=brand;
+  }else if(['Rum','Gin','Likör','Tequila'].includes(cat))o.type=cat;
+  else if(cat==='Wein')o.type=/red-wine/.test(tags)?'Rotwein':/white-wine/.test(tags)?'Weißwein':/port/.test(tags)?'Portwein':/sherry/.test(tags)?'Sherry':'';
+  /* Alkohol: nur plausible Werte, Schätzungen der Datenbank (nutriments_estimated) werden nicht benutzt */
+  const n=p.nutriments||{},pc=raw.match(/(\d{1,2}(?:[.,]\d+)?)\s*(?:%|°|º)/),okA=a=>a>=(cat==='Wein'?5:cat==='Likör'?10:cat&&cat!=='Sonstiges'?35:5)&&a<=80;
+  const abv=[pc?+pc[1].replace(',','.'):0,+(n.alcohol_value??n.alcohol)||0].find(okA);if(abv)o.abv=String(Math.round(abv*10)/10);
+  const near=v=>[50,200,350,500,700,750,1000].find(s=>Math.abs(s-v)<=s*.02);
+  const size=near(sizeFrom(String(p.quantity||'')))||near(+p.product_quantity);if(size)o.bsize=String(size);
+  if(/^https:\/\/images\.openfoodfacts\.org\//.test(p.image_front_url||''))o.photo=p.image_front_url;
+  return o;
+}
+/* füllt nur, was du nicht selbst eingetragen hast; ein zweiter Scan ersetzt die Werte des ersten */
+function fillScan(code,f){
+  const L={name:'Name',category:'Kategorie',type:'Typ',region:'Region',distillery:'Brennerei',abv:'Alkohol',bsize:'Größe'},got=[],fresh=scanBase.fresh||(scanBase.fresh={...scanBase});
+  for(const k in L){const e=$('#f_'+k);if(!e||e.value!==(scanBase['f_'+k]??''))continue;
+    const v=f?.[k];e.value=v||fresh['f_'+k]||'';if(v&&e.value===v)got.push(L[k]);scanBase['f_'+k]=e.value}
+  const ph=$('#f_photo');if(ph.value&&ph.value===scanBase.f_photo){dropPhoto(ph.value);ph.value='';scanBase.f_photo='';paintFormPhoto()}
+  $('#f_ean').value=code;keepDraft();return got;
+}
+const keepDraft=()=>{draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()}};
+function scanPhotoFill(fm,url){
+  const job=(async()=>{
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),10000);
+    try{const r=await fetch(url,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)return false;
+      const id=await photos.save(await shrinkPhoto(await r.blob()));
+      if(!sheetOpen||fm!==$('#form')||$('#f_photo').value){dropPhoto(id);return false}
+      $('#f_photo').value=id;scanBase.f_photo=id;keepDraft();paintFormPhoto();return true;
+    }catch(e){return false}finally{clearTimeout(t)}
+  })();
+  photoBusy=job;job.finally(()=>{if(photoBusy===job)photoBusy=null});return job;
 }
 
 /* backup as file */
@@ -1303,7 +1454,7 @@ $('#addBtn').addEventListener('click',()=>showForm(null,['stats','log','settings
 SC.addEventListener('click',()=>closeSheet());
 $('#pour').addEventListener('click',closePour);
 $('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet();if(e.target.closest('[data-cancel]')){const id=$('#form')?.dataset.id;dropPhoto(draft?.v?.f_photo);draft=null;if(id&&items.some(x=>x.id===id))showDetail(id,true);else closeSheet()}});
-addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape'){if(photoView)closePhoto();else closeSheet()}});
+addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape'){if($('#scan').classList.contains('on'))closeScan();else if(photoView)closePhoto();else closeSheet()}});
 /* press feedback on pointer-down */
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('.press');if(p){p.classList.add('down');const up=()=>{p.classList.remove('down');removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}},{passive:true});
 $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='snew'){e.preventDefault();$('#sadd').click()}if(e.key==='Enter'&&e.target.classList.contains('sayin')){e.preventDefault();e.target.blur()}});
@@ -1337,6 +1488,11 @@ $('#phv').addEventListener('click',e=>{
   if(e.target.closest('#phDel')){if(it)setPhoto(it,null,'Foto entfernt');return}
   closePhoto();
 });
+$('#scan form').addEventListener('submit',e=>{e.preventDefault();const c=cleanCode($('#scanNo').value);if(c)useCode(c);else{toast('Diese Nummer stimmt nicht – bitte alle Ziffern prüfen');$('#scanNo').focus()}});
+$('#scanX').addEventListener('click',closeScan);
+$('#scanPic').addEventListener('click',()=>{const f=$('#scanFile');f.value='';f.click()});
+$('#scanFile').addEventListener('change',e=>scanPhoto(e.target.files[0]));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&scanStream){scanRun++;stopCam();$('#scan').classList.add('nocam');scanMsg('Kamera angehalten. Schließe den Scanner und öffne ihn neu, um weiterzuscannen.')}});
 $('#bfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;importBackup(await f.text());e.target.value=''});
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;importCSV(await f.text());e.target.value=''});
 const sb=$('#sheetBody');
@@ -1347,6 +1503,8 @@ sb.addEventListener('click',async e=>{
   const dp=e.target.closest('#doPour');if(dp){pour(sheetFor,+dp.dataset.amount);return}
   if(e.target.closest('#phOpen')){openPhoto(items.find(x=>x.id===sheetFor));return}
   if(e.target.closest('#phAdd')){choosePhoto(sheetFor);return}
+  if(e.target.closest('#f_scan')){openScan();return}
+  if(e.target.closest('[data-known]')){const k=e.target.closest('[data-known]').dataset.known;dropPhoto($('#f_photo')?.value);draft=null;showDetail(k);return}
   if(e.target.closest('#f_phadd')){choosePhoto('form');return}
   if(e.target.closest('#f_phdel')){const was=$('#f_photo').value;$('#f_photo').value='';draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()};paintFormPhoto();dropPhoto(was);return}
   if(e.target.closest('#edit')){showForm(items.find(x=>x.id===sheetFor));return}

@@ -376,6 +376,13 @@ body:not(.photos) .phx{display:none!important}
 #phv div{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-top:12px}
 #phv button{min-height:44px;padding:0 14px;font-size:.9375rem;border-radius:999px;background:rgba(255,255,255,.14);font-weight:600}
 #phv button.d{color:#ff8a7e}
+#ask{position:fixed;inset:0;z-index:55;display:none;place-items:center;padding:20px;background:rgba(12,6,3,.5)}
+#ask.on{display:grid;animation:pin .2s ease}
+#ask>div{width:min(100%,340px);background:var(--card);border-radius:18px;padding:20px 16px 12px;text-align:center;box-shadow:0 12px 50px rgba(0,0,0,.35)}
+#ask h3{margin:0 0 6px;font-size:1.0625rem}
+#ask p{margin:0 0 14px;font-size:.9375rem;line-height:1.4;color:var(--mute)}
+#ask button{display:block;width:100%;min-height:46px;margin-top:6px;border-radius:12px;background:var(--fill);font-size:1rem;font-weight:600;color:var(--amber2)}
+#ask button.d{color:var(--red)}
 #scan{position:fixed;inset:0;z-index:46;display:none;grid-template-rows:minmax(0,1fr) auto;background:#0c0603;color:#f6e8d6;padding-top:env(safe-area-inset-top)}
 #scan.on{display:grid;animation:pin .2s ease}
 #scan .cam{position:relative;overflow:hidden;display:grid;place-items:center}
@@ -432,6 +439,7 @@ body:not(.photos) .phx{display:none!important}
 <div id="phv" role="dialog" aria-modal="true" aria-label="Foto"><img alt="Eigenes Foto"><div><button type="button" id="phChange" class="phx">Foto ändern</button><button type="button" id="phDel" class="phx d">Foto entfernen</button><button type="button" id="phClose">Schließen</button></div></div>
 <div id="scan" role="dialog" aria-modal="true" aria-label="Barcode scannen"><div class="cam"><video playsinline muted></video><div class="aim"></div><p id="scanMsg" role="status"></p></div><form><input id="scanNo" inputmode="numeric" autocomplete="off" placeholder="oder Nummer eintippen" aria-label="Barcode-Nummer"><button type="submit" id="scanGo">Suchen</button><button type="button" id="scanPic">Foto vom Barcode</button><button type="button" id="scanX">Abbrechen</button></form></div>
 <input type="file" id="scanFile" accept="image/*" hidden>
+<div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askT" aria-describedby="askP"><div><h3 id="askT"></h3><p id="askP"></p><div id="askB"></div></div></div>
 <div id="pour" aria-hidden="true"></div>
 <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
 <input type="file" id="bfile" accept=".json,application/json" hidden>
@@ -545,18 +553,22 @@ const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.slice(0,10).split('-');return d?
 const eur=n=>n||n===0?new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:n%1&&n<100?2:0}).format(n):'–';
 const pct=n=>n?String(n).replace('.',',')+' %':'–';
 const ml=n=>{n=Math.round(n);return n>=1000?String(n/1000).replace('.',',')+' l':n%10?n+' ml':(n/10)+' cl'};
+const createdDay=x=>{if(!x.created)return'';const d=new Date(x.created);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const bots=it=>Array.isArray(it.bottles)?it.bottles:[];
 const shelf=it=>bots(it).filter(b=>b.state!=='leer');
 let drinkLast={};
 const lastDate=it=>[it.tastedAt,drinkLast[it.id],...bots(it).flatMap(b=>[b.empty,b.opened,b.bought])].filter(Boolean).sort().pop()||'';
 const inTasted=x=>x.status==='tasted'||!!x.stars;
+/* frühere Versionen trugen bei neuen Flaschen und Wünschen das Anlagedatum als „Probiert am“ ein */
+const wasTried=x=>inTasted(x)||bots(x).some(b=>b.state!=='zu');
 const inShelf=x=>x.status==='collection'&&shelf(x).length>0;
 const current=it=>{const s=shelf(it);return s.find(b=>b.state==='offen')||s[0]||null};
 const sizeOf=(b,it)=>b?.size||(it?.category==='Wein'?750:prefs.bottle||700);
 const leftOf=(b,it)=>b?(b.state==='leer'?0:b.left??sizeOf(b,it)):0;
 const fillOf=(b,it)=>b?Math.max(0,Math.min(1,leftOf(b,it)/sizeOf(b,it))):0;
-const priceOf=(b,it)=>b.price??it.price??null;
+/* ohne eigenen Flaschenpreis: Preis am Eintrag (gilt für 0,7 l, Wein 0,75 l) auf die Flaschengröße umgerechnet */
+const priceOf=(b,it)=>b.price??(it.price!=null?Math.round(it.price*sizeOf(b,it)/(it.category==='Wein'?750:700)*100)/100:null);
 /* Kosten eines Glases: eigener Flaschenpreis / Flaschengröße; sonst ungefährer Preis am Eintrag, der für 0,7 l gilt (Wein 0,75 l) */
 const eur2=n=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(n);
 function glassCost(d,it){
@@ -855,8 +867,9 @@ function filtered(view){
   const nm=(a,b)=>(a.name||'').localeCompare(b.name||'','de',{sensitivity:'base',numeric:true});
   const num=(f,dir=-1)=>(a,b)=>{const x=f(a),y=f(b),xn=x==null||isNaN(x),yn=y==null||isNaN(y);if(xn&&yn)return nm(a,b);if(xn)return 1;if(yn)return -1;return (dir<0?y-x:x-y)||nm(a,b)};
   const lastPrice=it=>{const bp=bots(it).filter(b=>b.price!=null).sort((a,b)=>(a.bought||'').localeCompare(b.bought||'')).pop();return bp?bp.price:it.price};
+  const act=x=>lastDate(x)||(x.status==='wish'?createdDay(x):'');
   const by={
-    new:(a,b)=>lastDate(b).localeCompare(lastDate(a))||nm(a,b),
+    new:(a,b)=>act(b).localeCompare(act(a))||nm(a,b),
     stars:num(x=>x.stars||null),
     name:nm,
     price:num(lastPrice),
@@ -925,7 +938,7 @@ function sinceDays(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFu
 function vLog(){
   const l=[...drinks].sort((a,b)=>b.at.localeCompare(a.at)||(b.ts||0)-(a.ts||0));
   const sum=arr=>arr.reduce((s,d)=>s+(d.ml||0),0);
-  const w=l.filter(d=>d.at.slice(0,10)>sinceDays(6)),m=l.filter(d=>d.at.slice(0,7)===today().slice(0,7));
+  const w=l.filter(d=>d.at.slice(0,10)>=sinceDays(6)),m=l.filter(d=>d.at.slice(0,7)===today().slice(0,7));
   if(!l.length)return `<div class="empty">${glass({})}<b>Noch nichts eingeschenkt</b>Öffne eine Flasche in deiner Sammlung und tippe auf „einschenken“. Jedes Glas landet automatisch hier – mit Tag, Uhrzeit und Menge.</div>`;
   const days=[];for(const d of l){const k=d.at.slice(0,10);let g=days[days.length-1];if(!g||g.k!==k){g={k,e:[]};days.push(g)}g.e.push(d)}
   let shown=0;const html=[];
@@ -974,10 +987,10 @@ function statBody(){
   return `
   <div class="value"><small>Wert der Sammlung</small><b>${eur(total)}</b><div class="vbar"><i style="width:${share}%"></i></div>
   <div class="vrow"><span><i class="dot a"></i>Noch in den Flaschen <b>${eur(content)}</b> · ${share} %</span><span><i class="dot b"></i>Getrunken <b>${eur(total-content)}</b></span></div>
-  <p>Kaufpreise aller ${allB.length-noPrice} Flaschen, die du besitzt oder besessen hast – leere eingerechnet. „Noch in den Flaschen“ ist der Anteil nach Füllstand der vollen und offenen Flaschen.${noPrice?` ${noPrice} ${noPrice===1?'Flasche hat':'Flaschen haben'} noch keinen Preis.`:''}</p></div>
-  <div class="kpis"><div class="kpi c"><small>Flaschen im Regal</small><b>${sh.length}</b></div><div class="kpi t"><small>Probiert gesamt</small><b>${items.filter(x=>x.status!=='wish').length}</b></div><div class="kpi"><small>Flaschen leer getrunken</small><b>${emptied}</b></div><div class="kpi"><small>5-Sterne-Favoriten</small><b>${items.filter(x=>x.stars===5).length}</b></div></div>
-  ${(()=>{const rows=items.map(it=>{const pr=bots(it).filter(b=>b.price!=null&&b.bought).sort((a,b)=>a.bought.localeCompare(b.bought));if(pr.length<2)return null;const f=pr[0].price,l=pr[pr.length-1].price;return[it,f,l]}).filter(Boolean).sort((a,b)=>Math.abs(b[2]-b[1])-Math.abs(a[2]-a[1]));
-    return rows.length?`<div class="gh">Preisentwicklung</div><div class="group">${rows.slice(0,8).map(([it,f,l])=>`<button class="row" data-open="${esc(it.id)}"><span class="k" style="white-space:normal">${esc(it.name)}</span><span class="v">${eur(f)} → ${eur(l)} <b class="${l>f?'up':l<f?'dn':''}">${l===f?'±0':(l>f?'+':'−')+Math.abs(Math.round((l-f)/f*100))+' %'}</b></span></button>`).join('')}</div>`:''})()}
+  <p>Kaufpreise aller ${allB.length-noPrice} Flaschen, die du besitzt oder besessen hast – leere eingerechnet. „Noch in den Flaschen“ ist der Anteil nach Füllstand der vollen und offenen Flaschen. Ohne eigenen Flaschenpreis zählt der Preis am Eintrag, umgerechnet auf die Flaschengröße.${noPrice?` ${noPrice} ${noPrice===1?'Flasche hat':'Flaschen haben'} noch keinen Preis.`:''}</p></div>
+  <div class="kpis"><div class="kpi c"><small>Flaschen im Regal</small><b>${sh.length}</b></div><div class="kpi t"><small>Probiert gesamt</small><b>${items.filter(inTasted).length}</b></div><div class="kpi"><small>Flaschen leer getrunken</small><b>${emptied}</b></div><div class="kpi"><small>5-Sterne-Favoriten</small><b>${items.filter(x=>x.stars===5).length}</b></div></div>
+  ${(()=>{const rows=items.map(it=>{const pr=bots(it).filter(b=>b.price!=null&&b.bought).sort((a,b)=>a.bought.localeCompare(b.bought));if(pr.length<2)return null;const norm=new Set(pr.map(b=>sizeOf(b,it))).size>1,val=b=>norm?b.price/sizeOf(b,it)*700:b.price;return[it,val(pr[0]),val(pr[pr.length-1]),norm]}).filter(Boolean).sort((a,b)=>Math.abs(b[2]-b[1])-Math.abs(a[2]-a[1]));
+    return rows.length?`<div class="gh">Preisentwicklung</div><div class="group">${rows.slice(0,8).map(([it,f,l,norm])=>`<button class="row" data-open="${esc(it.id)}"><span class="k" style="white-space:normal">${esc(it.name)}${norm?'<small class="sub">umgerechnet auf 0,7 l</small>':''}</span><span class="v">${eur(f)} → ${eur(l)} <b class="${l>f?'up':l<f?'dn':''}">${l===f?'±0':(l>f?'+':'−')+Math.abs(Math.round((l-f)/f*100))+' %'}</b></span></button>`).join('')}</div>`:''})()}
   ${odAvg!=null?`<div class="gh">Vom Öffnen bis leer</div><div class="obox big"><b>${tage(odAvg)}</b><span>im Schnitt über ${od.length} Flaschen mit Öffnungs- und Leer-Datum · Median ${tage(odMed)}</span></div>
   <div class="group"><button class="row" data-open="${esc(odS[0][1].id)}"><span class="k">Am schnellsten leer</span><span class="v">${esc(odS[0][1].name)} · ${tage(odS[0][0])}</span></button><button class="row" data-open="${esc(odS[odS.length-1][1].id)}"><span class="k">Am längsten offen</span><span class="v">${esc(odS[odS.length-1][1].name)} · ${tage(odS[odS.length-1][0])}</span></button></div>`:''}
   <div class="gh">Bewertungen</div><div>${bars(starRows)}</div>
@@ -1014,6 +1027,26 @@ function render(){
 const onScroll=()=>$('#top').classList.toggle('scrolled',scrollY>38);
 addEventListener('scroll',onScroll,{passive:true});
 
+/* Rückfrage; liefert den Schlüssel des Knopfs oder null bei Abbruch. btns: [Schlüssel, Text, rot?] */
+let askDone=null;
+function ask(title,text,btns,cancel='Abbrechen'){
+  askDone?.(null);
+  $('#askT').textContent=title;$('#askP').textContent=text;
+  $('#askB').innerHTML=btns.map(([k,t,d])=>`<button type="button" data-ask="${k}"${d?' class="d"':''}>${esc(t)}</button>`).join('')+`<button type="button" data-ask="">${esc(cancel)}</button>`;
+  $('#ask').classList.add('on');$('#askB').lastChild.focus({preventScroll:true});
+  return new Promise(ok=>{askDone=v=>{askDone=null;$('#ask').classList.remove('on');ok(v||null)}});
+}
+/* ungesicherte Eingaben? */
+let formSnap='';
+const dirty=()=>$('#form')?JSON.stringify(formValues())!==formSnap:!!document.querySelector('#botForm[data-dirty],#ebForm[data-dirty]');
+/* Schließen durch Tippen daneben, Wischen, × oder Escape: bei Eingaben erst nachfragen */
+async function tryClose(v){
+  if(!sheetOpen)return;
+  if(!dirty()){closeSheet(v);return}
+  animSheet(0,{response:.3});
+  if(await ask('Eingaben verwerfen?','Du hast etwas eingetragen, das noch nicht gesichert ist.',[['weg','Verwerfen',1]],'Weiter bearbeiten'))closeSheet();
+}
+
 /* sheet */
 let editBot=null,holdSheet=false,sheetFor=null,pourMl=null,sy=null,sAnim=null,sheetOpen=false;
 const SH=$('#sheet'),SC=$('#scrim');
@@ -1034,7 +1067,7 @@ function closeSheet(){
 {let d=null;const g=$('#grab');
  g.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;sAnim?.stop();d={y0:e.clientY,s0:sy||0,t:tracker()};d.t.add(e.clientY);g.setPointerCapture(e.pointerId)});
  g.addEventListener('pointermove',e=>{if(!d)return;d.t.add(e.clientY);let y=d.s0+e.clientY-d.y0;if(y<0)y=-rubber(-y,sH());setSheetY(y)});
- const end=e=>{if(!d)return;const v=d.t.vel(),proj=sy+project(v);d=null;if(proj>sH()*.45)closeSheet(v);else animSheet(0,{v,damping:.8,response:.3})};
+ const end=e=>{if(!d)return;const v=d.t.vel(),proj=sy+project(v);d=null;if(proj>sH()*.45)tryClose(v);else animSheet(0,{v,damping:.8,response:.3})};
  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);}
 function priceHist(it){
   const bs=bots(it).map((b,i)=>({b,i})).sort((a,c)=>(a.b.bought||'').localeCompare(c.b.bought||''));
@@ -1060,7 +1093,7 @@ function botEdit(b,i,it){
   ${d('bought','Gekauft am',b.bought)}${d('opened','Geöffnet am',b.opened)}${d('empty','Leer am',b.empty)}
   <label class="row"><span class="k">Gekauft bei</span><input id="eb_where" value="${esc(b.where||'')}" placeholder="Laden oder Person"></label>
   <label class="row"><span class="k">Größe</span><select id="eb_size">${[20,50,200,350,500,700,750,1000,1500].map(v=>`<option value="${v}" ${v===sizeOf(b,it)?'selected':''}>${ml(v)}</option>`).join('')}</select></label>
-  <label class="row"><span class="k">Preis €</span><input id="eb_price" type="number" inputmode="decimal" step="any" value="${esc(b.price??'')}" placeholder="${it.price!=null?'wie Eintrag: '+it.price:'optional'}"></label>
+  <label class="row"><span class="k">Preis €</span><input id="eb_price" type="number" inputmode="decimal" step="any" value="${esc(b.price??'')}" placeholder="${it.price!=null?'ca. '+String(priceOf({...b,price:null},it)).replace('.',','):'optional'}"></label>
   <label class="row"><span class="k">Bezeichnung</span><input id="eb_label" value="${esc(b.label||'')}" placeholder="optional"></label>
   <p class="eberr" id="eb_err" hidden></p>
   <button class="row act" id="eb_save" style="font-weight:600">Sichern</button><button class="row act" id="eb_cancel" style="color:var(--mute)">Abbrechen</button></div>`;
@@ -1110,7 +1143,7 @@ function showDetail(id,quiet){
   sheetFor=id;pid=100;
   const empty=it.status==='collection'&&!shelf(it).length;
   const st=empty?['Leer getrunken','e']:({collection:['Sammlung',''],tasted:['Probiert','t'],wish:['Wunschliste','w']}[it.status]||['','']);
-  const rows=[['Alkohol',it.abv?pct(it.abv):''],['Preis ca.',it.price!=null?eur(it.price):''],['Typ',[it.category!=='Whisky'?it.category:'',it.type].filter(Boolean).join(' · ')],['Region',it.region],['Brennerei',it.distillery],['Fass & Info',it.info],['Farbstoff',it.colored?'ja':''],['Kühlgefiltert',it.chillFiltered?'ja':''],['Probiert',[fmtDate(it.tastedAt),it.place].filter(Boolean).join(' · ')]].filter(r=>r[1]);
+  const rows=[['Alkohol',it.abv?pct(it.abv):''],['Preis ca.',it.price!=null?eur(it.price):''],['Typ',[it.category!=='Whisky'?it.category:'',it.type].filter(Boolean).join(' · ')],['Region',it.region],['Brennerei',it.distillery],['Fass & Info',it.info],['Farbstoff',it.colored?'ja':''],['Kühlgefiltert',it.chillFiltered?'ja':''],['Probiert',wasTried(it)?[fmtDate(it.tastedAt),it.place].filter(Boolean).join(' · '):'']].filter(r=>r[1]);
   const notes=[['Nase',it.nose],['Gaumen',it.palate],['Abgang',it.finish],['Meinung & Notizen',it.note]].filter(n=>n[1]);
   const hasA=it.aroma&&AX.some(([k])=>it.aroma[k]);
   const bs=bots(it),cb=current(it);
@@ -1167,6 +1200,12 @@ function pour(id,amount){
 }
 
 /* form */
+const newSize=c=>c==='Wein'?750:prefs.bottle||700;
+/* Größe folgt der Kategorie, bis du selbst eine wählst */
+function syncSize(){
+  const e=$('#f_bsize');if(!e||e.dataset.touched)return;
+  e.value=String(newSize($('#f_category').value));scanBase.f_bsize=e.value;if(scanBase.fresh)scanBase.fresh.f_bsize=e.value;
+}
 function showForm(it,status){
   sheetFor=null;addBot=false;
   const x=it?{...it}:{status:status||(['stats','log','settings'].includes(tab)?'collection':tab),category:cat!=='Alle'?cat:'Whisky',aroma:{}};
@@ -1184,17 +1223,19 @@ function showForm(it,status){
   ${sel('category','Kategorie',CATS,x.category||'Whisky')}${sel('type','Typ',TYPES,x.type)}${sel('region','Region',REGIONS,x.region)}
   ${inp('distillery','Brennerei','text','optional')}${inp('abv','Alkohol %','number','–')}${inp('price','Preis €','number','–')}${inp('info','Fass & Info','text','z. B. Sherry-Finish')}
   ${sw('colored','Mit Farbstoff',x.colored)}${sw('chill','Kühlgefiltert',x.chillFiltered)}</div>
-  ${!it?`<div class="only-c"><div class="gh">Flasche</div><div class="group"><label class="row"><span class="k">Gekauft am</span><input id="f_bought" type="date" value="${today()}"></label>${stateRows('f_b')}<label class="row"><span class="k">Größe</span><select id="f_bsize">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===prefs.bottle?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Gekauft bei</span><input id="f_where" placeholder="Laden oder Person"></label></div></div>`:''}
+  ${!it?`<div class="only-c"><div class="gh">Flasche</div><div class="group"><label class="row"><span class="k">Gekauft am</span><input id="f_bought" type="date" value="${today()}"></label>${stateRows('f_b')}<label class="row"><span class="k">Größe</span><select id="f_bsize">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===newSize(x.category)?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Gekauft bei</span><input id="f_where" placeholder="Laden oder Person"></label></div></div>`:''}
   <div class="only-t"><div class="gh">Verkostung</div><div class="group">${inp('tastedAt','Probiert am','date')}${inp('place','Wo','text','Bar, Tasting …')}</div></div>
   <div class="gh">Aroma</div><div class="group"><div class="bars">${AX.map(([k,t])=>`<label class="ax"><span>${t}</span><input type="range" id="a_${k}" min="0" max="5" value="${x.aroma?.[k]||0}"><b id="av_${k}">${x.aroma?.[k]||0}</b></label>`).join('')}</div></div>${x.aromaAuto?'<p class="gf">Aus deinen Notizen geschätzt. Sobald du einen Regler bewegst, gilt deine Einschätzung.</p>':''}
   <div class="gh">Notizen</div><div class="group">${ta('nose','Nase')}${ta('palate','Gaumen')}${ta('finish','Abgang')}${ta('note','Meinung & Notizen')}</div>
   </form>`,{left:`<button class="nb l" data-cancel>Abbrechen</button>`,right:`<button class="nb r b" type="submit" form="form">Sichern</button>`});
+  formSnap=JSON.stringify(formValues());
   if(draft){for(const[k,v]of Object.entries(draft.v||{})){const e=document.getElementById(k);if(e){if(e.type==='checkbox')e.checked=v;else e.value=v}}setSeg(draft.s);paintStars($('#form .stars'),+$('#f_stars').value)}
   syncState('f_b');paintFormPhoto();scanBase=formValues();
 }
 function paintStars(el,n){el?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=n))}
 function setSeg(s){const fm=$('#form');if(!fm||!s)return;fm.dataset.s=s;const b=fm.querySelector(`.seg button[data-s="${s}"]`);if(b)selectSeg(b);if(s==='tasted'&&$('#f_tastedAt')&&!$('#f_tastedAt').value&&!fm.dataset.id)$('#f_tastedAt').value=today()}
 function formValues(){const o={};$('#form')?.querySelectorAll('input,select,textarea').forEach(e=>{if(e.id)o[e.id]=e.type==='checkbox'?e.checked:e.value});return o}
+const nk=x=>(x||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
 let aroTouched=false;
 async function submitForm(e){
   e.preventDefault();
@@ -1203,20 +1244,26 @@ async function submitForm(e){
   const name=v.f_name.trim();if(!name){$('#f_name').focus();toast('Bitte einen Namen eingeben');return}
   if(!old&&fm.dataset.s==='collection'&&badDates(v.f_bstate,v.f_bought,v.f_bopened)){$('#f_bopened').focus();toast('Geöffnet liegt vor dem Kaufdatum');return}
   const num=s=>s===''||s==null?null:+String(s).replace(',','.');
-  const it={...(old?clone(old):{id:uid(),created:Date.now(),bottles:[]}),status:fm.dataset.s,name,stars:+v.f_stars||null,category:v.f_category||'Whisky',type:v.f_type,region:v.f_region,distillery:v.f_distillery.trim(),abv:num(v.f_abv),price:num(v.f_price),info:v.f_info.trim(),colored:v.f_colored,chillFiltered:v.f_chill,tastedAt:v.f_tastedAt||'',place:(v.f_place||'').trim(),nose:v.f_nose,palate:v.f_palate,finish:v.f_finish,note:v.f_note};
+  const it={...(old?clone(old):{id:uid(),created:Date.now(),bottles:[]}),status:fm.dataset.s,name,stars:+v.f_stars||null,category:v.f_category||'Whisky',type:v.f_type,region:v.f_region,distillery:v.f_distillery.trim(),abv:num(v.f_abv),price:num(v.f_price),info:v.f_info.trim(),colored:v.f_colored,chillFiltered:v.f_chill,tastedAt:old||fm.dataset.s==='tasted'?v.f_tastedAt||'':'',place:(v.f_place||'').trim(),nose:v.f_nose,palate:v.f_palate,finish:v.f_finish,note:v.f_note};
+  const full=old?shelf(old).length:0;
+  if(full&&it.status!=='collection'){
+    const a=await ask('Flaschen als leer markieren?',`Zu diesem Eintrag ${full===1?'steht noch 1 Flasche':'stehen noch '+full+' Flaschen'} im Regal. Unter „${LABEL[it.status]}“ gibt es keine vollen Flaschen, deshalb würden sie als leer markiert.`,[['bleibt','In der Sammlung lassen'],['leer','Als leer markieren',1]]);
+    if(!a||fm!==$('#form')||!sheetOpen)return;
+    if(a==='bleibt')it.status='collection';
+  }
   delete it.tier;if(v.f_photo)it.photo=v.f_photo;else delete it.photo;if(v.f_ean)it.ean=v.f_ean;
   if(!old||aroTouched){it.aroma=Object.fromEntries(AX.map(([k])=>[k,+v['a_'+k]]));delete it.aromaAuto}
   if(!old&&it.status==='collection'){const sz=+v.f_bsize||700;it.bottles=[{state:v.f_bstate||'zu',bought:v.f_bought||'',opened:v.f_bstate==='offen'?v.f_bopened||'':'',empty:'',where:(v.f_where||'').trim(),label:'',size:sz,left:v.f_bstate==='offen'?Math.round(sz*v.f_bfill/100):sz,price:it.price}]}
-  if(old&&old.status!=='collection'&&it.status==='collection'&&!shelf(it).length){const sz=it.category==='Wein'?750:prefs.bottle;it.bottles=[...bots(it),{state:'zu',bought:today(),opened:'',empty:'',where:'',label:'',size:sz,left:sz}]}
-  if(old&&bots(it).length&&it.status!=='collection'){it.bottles=bots(it).map(b=>b.state==='leer'?b:{...b,state:'leer',left:0,empty:b.empty||today()});it.status='collection';setTimeout(()=>toast('Flaschen als leer markiert – bleibt in deiner Sammlung'),2300)}
-  const nk=x=>(x||'').toLowerCase().replace(/[^a-z0-9äöüß]+/g,'');
+  if(old&&old.status!=='collection'&&it.status==='collection'&&!shelf(it).length){const sz=newSize(it.category);it.bottles=[...bots(it),{state:'zu',bought:today(),opened:'',empty:'',where:'',label:'',size:sz,left:sz}]}
+  let kept='';
+  if(old&&bots(it).length&&it.status!=='collection'){it.bottles=bots(it).map(b=>b.state==='leer'?b:{...b,state:'leer',left:0,empty:b.empty||today()});it.status='collection';kept=full?'Als leer markiert, bleibt in deiner Sammlung':'Bleibt in deiner Sammlung, weil Flaschen eingetragen sind'}
   const wishDup=!old&&it.status==='collection'?items.filter(x=>x.status==='wish'&&nk(x.name)===nk(it.name)):[];
   if(!it.photo){const w=wishDup.find(w=>w.photo);if(w)it.photo=w.photo}
   put(it).then(ok=>{if(ok&&old?.photo!==it.photo)dropPhoto(old?.photo)});wishDup.forEach(w=>remove(w.id).then(ok=>ok&&dropPhoto(w.photo)));draft=null;aroTouched=false;tab=it.status;rise=true;closeSheet();render();
-  if(wishDup.length)toast('Angelegt – von der Wunschliste genommen',()=>wishDup.forEach(w=>put(clone(w))));else toast(old?'Gespeichert':'Angelegt');
+  if(wishDup.length)toast('Angelegt – von der Wunschliste genommen',()=>wishDup.forEach(w=>put(clone(w))));else if(kept)toast(kept,()=>put(clone(old)));else toast(old?'Gespeichert':'Angelegt');
 }
 function move(id,to){
-  const it=clone(items.find(x=>x.id===id));it.status=to;if(to==='tasted'&&!it.tastedAt&&!bots(it).length)it.tastedAt=today();
+  const it=clone(items.find(x=>x.id===id));it.status=to;if(to==='tasted'&&!bots(it).length&&(!it.tastedAt||(!wasTried(items.find(x=>x.id===id))&&it.tastedAt===createdDay(it))))it.tastedAt=today();
   put(it);tab=to;closeSheet();render();toast('Verschoben nach '+LABEL[to]);
 }
 function setBottle(i,to){
@@ -1344,7 +1391,7 @@ function mapProduct(p){
 /* füllt nur, was du nicht selbst eingetragen hast; ein zweiter Scan ersetzt die Werte des ersten */
 function fillScan(code,f){
   const L={name:'Name',category:'Kategorie',type:'Typ',region:'Region',distillery:'Brennerei',abv:'Alkohol',bsize:'Größe'},got=[],fresh=scanBase.fresh||(scanBase.fresh={...scanBase});
-  for(const k in L){const e=$('#f_'+k);if(!e||e.value!==(scanBase['f_'+k]??''))continue;
+  for(const k in L){if(k==='bsize')syncSize();const e=$('#f_'+k);if(!e||e.value!==(scanBase['f_'+k]??''))continue;
     const v=f?.[k];e.value=v||fresh['f_'+k]||'';if(v&&e.value===v)got.push(L[k]);scanBase['f_'+k]=e.value}
   const ph=$('#f_photo');if(ph.value&&ph.value===scanBase.f_photo){dropPhoto(ph.value);ph.value='';scanBase.f_photo='';paintFormPhoto()}
   $('#f_ean').value=code;keepDraft();return got;
@@ -1412,14 +1459,16 @@ function importCSV(txt){
   head.forEach((h,i)=>{for(const[k,re]of Object.entries(COLS))if(!(k in map)&&re.test(h)){map[k]=i;break}});
   if(!('name' in map))map.name=0;
   const num=s=>{if(!s)return null;const n=parseFloat(String(s).replace(/[^\d,.-]/g,'').replace(',','.'));return isNaN(n)?null:n};
-  let n=0;
+  const key=(name,c)=>nk(name)+'|'+c,have=new Set(items.map(x=>key(x.name,x.category||'Whisky')));let n=0,skip=0;
   for(const r of rows.slice(1)){
     const g=k=>k in map?(r[map[k]]||'').trim():'';if(!g('name'))continue;
     const s=g('status').toLowerCase(),status=/prob|tast/.test(s)?'tasted':/wunsch|wish/.test(s)?'wish':'collection';
+    const category=CATS.find(c=>c.toLowerCase()===g('category').toLowerCase())||'Whisky',sz=category==='Wein'?750:700;
+    if(have.has(key(g('name'),category))){skip++;continue}
     const st=num(g('stars'));
-    put({id:uid(),created:Date.now()+n,status,name:g('name'),stars:st>=1&&st<=5?Math.round(st):null,distillery:g('distillery'),category:CATS.find(c=>c.toLowerCase()===g('category').toLowerCase())||'Whisky',region:g('region'),type:g('type'),abv:num(g('abv')),price:num(g('price')),tastedAt:/^\d{4}-\d\d-\d\d$/.test(g('tastedAt'))?g('tastedAt'):'',place:g('place'),info:g('info'),note:g('note'),nose:g('nose'),palate:g('palate'),finish:g('finish'),bottles:status==='collection'?[{state:'zu',bought:'',opened:'',empty:'',where:'',label:'',size:700,left:700}]:[]});n++;
+    put({id:uid(),created:Date.now()+n,status,name:g('name'),stars:st>=1&&st<=5?Math.round(st):null,distillery:g('distillery'),category,region:g('region'),type:g('type'),abv:num(g('abv')),price:num(g('price')),tastedAt:/^\d{4}-\d\d-\d\d$/.test(g('tastedAt'))?g('tastedAt'):'',place:g('place'),info:g('info'),note:g('note'),nose:g('nose'),palate:g('palate'),finish:g('finish'),bottles:status==='collection'?[{state:'zu',bought:'',opened:'',empty:'',where:'',label:'',size:sz,left:sz}]:[]});n++;
   }
-  toast(n+' Einträge importiert');
+  toast((n===1?'1 Eintrag':n+' Einträge')+' importiert'+(skip?`, ${skip} schon vorhanden und übersprungen`:''));
 }
 function exportCSV(){
   const k=['status','stars','name','category','type','region','distillery','abv','price','info','nose','palate','finish','note'];
@@ -1451,10 +1500,11 @@ if(lsGet(PKEY,{}).splash===false)splash.remove();
 splash.addEventListener('click',hide);setTimeout(hide,matchMedia('(prefers-reduced-motion: reduce)').matches?200:2400);
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;cat='Alle';region='Alle';starF='Alle';own='Alle';tOwn='Alle';q='';sort='new';limit=PAGE;rise=true;render();scrollTo(0,0)}));
 $('#addBtn').addEventListener('click',()=>showForm(null,['stats','log','settings'].includes(tab)?'collection':tab));
-SC.addEventListener('click',()=>closeSheet());
+SC.addEventListener('click',()=>tryClose());
+$('#ask').addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b)askDone?.(b.dataset.ask);else if(e.target.id==='ask')askDone?.(null)});
 $('#pour').addEventListener('click',closePour);
-$('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet();if(e.target.closest('[data-cancel]')){const id=$('#form')?.dataset.id;dropPhoto(draft?.v?.f_photo);draft=null;if(id&&items.some(x=>x.id===id))showDetail(id,true);else closeSheet()}});
-addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape'){if($('#scan').classList.contains('on'))closeScan();else if(photoView)closePhoto();else closeSheet()}});
+$('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-close]'))tryClose();if(e.target.closest('[data-cancel]')){const id=$('#form')?.dataset.id;dropPhoto(draft?.v?.f_photo);draft=null;if(id&&items.some(x=>x.id===id))showDetail(id,true);else closeSheet()}});
+addEventListener('keydown',e=>{if($('#pour').classList.contains('on')){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();closePour()}return}if(e.key==='Escape'){if(askDone)askDone(null);else if($('#scan').classList.contains('on'))closeScan();else if(photoView)closePhoto();else tryClose()}});
 /* press feedback on pointer-down */
 document.addEventListener('pointerdown',e=>{const p=e.target.closest('.press');if(p){p.classList.add('down');const up=()=>{p.classList.remove('down');removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}},{passive:true});
 $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='snew'){e.preventDefault();$('#sadd').click()}if(e.key==='Enter'&&e.target.classList.contains('sayin')){e.preventDefault();e.target.blur()}});
@@ -1513,7 +1563,7 @@ sb.addEventListener('click',async e=>{
   const eb=e.target.closest('[data-ebot]');if(eb){editBot=+eb.dataset.ebot;addBot=false;showDetail(sheetFor,true);$('#ebForm')?.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(e.target.closest('#eb_save')){saveBotEdit();return}
   if(e.target.closest('#eb_cancel')){editBot=null;showDetail(sheetFor,true);return}
-  const db2=e.target.closest('[data-delbot]');if(db2){const old=clone(items.find(x=>x.id===sheetFor));const it=clone(old),ch=reindexDrinks(old,+db2.dataset.delbot),was=ch.map(c=>drinks.find(d=>d.id===c.id));it.bottles.splice(+db2.dataset.delbot,1);if(!it.bottles.length&&it.status==='collection')it.status='tasted';put(it);if(ch.length)setDrinks(ch);toast('Flasche entfernt',()=>{put(old);if(was.length)setDrinks(was)});return}
+  const db2=e.target.closest('[data-delbot]');if(db2){const old=clone(items.find(x=>x.id===sheetFor));let to='';if(bots(old).length===1&&old.status==='collection'){to=await ask('Wohin mit dem Eintrag?','Das ist die einzige Flasche von „'+old.name+'“.',[['tasted','Nach „Probiert“'],['wish','Auf die Wunschliste'],['del','Eintrag löschen',1]]);if(!to||sheetFor!==old.id)return;if(to==='del'){closeSheet();remove(old.id).then(ok=>ok&&dropPhoto(old.photo));toast('„'+old.name+'“ gelöscht',()=>put(old));return}}const it=clone(old),ch=reindexDrinks(old,+db2.dataset.delbot),was=ch.map(c=>drinks.find(d=>d.id===c.id));it.bottles.splice(+db2.dataset.delbot,1);if(!it.bottles.length&&it.status==='collection')it.status=to||'tasted';put(it);if(ch.length)setDrinks(ch);toast(to?'Verschoben nach '+LABEL[to]:'Flasche entfernt',()=>{put(old);if(was.length)setDrinks(was)});return}
   if(e.target.closest('#addBot')){addBot=true;showDetail(sheetFor,true);$('#botForm')?.scrollIntoView({block:'center',behavior:'smooth'});return}
   if(e.target.closest('#nb_cancel')){addBot=false;showDetail(sheetFor,true);return}
   if(e.target.closest('#nb_save')){if(badDates($('#nb_state').value,$('#nb_bought').value,$('#nb_opened').value)){toast('Geöffnet liegt vor dem Kaufdatum');return}const old0=items.find(x=>x.id===sheetFor);const it=clone(old0);const st=$('#nb_state').value,sz=+$('#nb_size').value,pr=$('#nb_price').value;it.bottles=[...bots(it),{state:st,bought:$('#nb_bought').value,opened:st==='offen'?$('#nb_opened').value:'',empty:'',where:$('#nb_where').value.trim(),label:$('#nb_label').value.trim(),size:sz,left:st==='offen'?Math.round(sz*$('#nb_fill').value/100):sz,price:pr===''?null:+pr.replace(',','.')}];const wasWish=old0.status==='wish';it.status='collection';addBot=false;put(it);showDetail(it.id);toast(wasWish?'Gekauft – jetzt in deiner Sammlung, nicht mehr auf der Wunschliste':'Flasche ins Regal gestellt');return}
@@ -1521,13 +1571,13 @@ sb.addEventListener('click',async e=>{
   if(e.target.closest('#copy')){try{await navigator.clipboard.writeText($('#csvOut').value);toast('Kopiert')}catch(err){$('#csvOut').select();toast('Markiert – jetzt kopieren')}}
 });
 sb.addEventListener('input',e=>{
-  const t=e.target;
+  const t=e.target,bf=t.closest('#botForm,#ebForm');if(bf)bf.dataset.dirty=1;
   if(t.id?.startsWith('a_')){$('#av_'+t.id.slice(2)).textContent=t.value;aroTouched=true}
   if(t.dataset.fill!=null){const i=+t.dataset.fill;$('#fv'+i).textContent=t.value+' %';const it=items.find(x=>x.id===sheetFor);if(it&&current(it)===it.bottles[i]){const g=document.querySelector('#dpic .liq');if(g)g.style.transform=`translateY(${liqY(t.value/100)}px)`;const fp=$('#dfp');if(fp)fp.textContent=t.value+' %'}}
   const sp=t.id?.match(/^(f_b|nb_)(state|fill)$/);if(sp)syncState(sp[1],sp[2]);
   if($('#form'))draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()};
 });
-sb.addEventListener('change',e=>{const t=e.target;if(t.dataset.fill!=null){const it=clone(items.find(x=>x.id===sheetFor));const b=it.bottles[+t.dataset.fill];b.left=Math.round(sizeOf(b,it)*t.value/100);b.guess=false;if(b.state==='zu'&&+t.value<100){b.state='offen';b.opened=b.opened||today()}if(b.left<=0){b.state='leer';b.empty=today()}put(it);toast('Füllstand '+t.value+' %')}});
+sb.addEventListener('change',e=>{const t=e.target;if(t.id==='f_bsize')t.dataset.touched=1;if(t.id==='f_category'&&$('#f_bsize')?.value===(scanBase.fresh||scanBase).f_bsize){syncSize();keepDraft()}if(t.dataset.fill!=null){const it=clone(items.find(x=>x.id===sheetFor));const b=it.bottles[+t.dataset.fill];b.left=Math.round(sizeOf(b,it)*t.value/100);b.guess=false;if(b.state==='zu'&&+t.value<100){b.state='offen';b.opened=b.opened||today()}if(b.left<=0){b.state='leer';b.empty=today()}put(it);toast('Füllstand '+t.value+' %')}});
 sb.addEventListener('submit',submitForm);
 
 const hot=window.claude?.hot;

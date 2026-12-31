@@ -1,5 +1,5 @@
 // Dram – Offline-Cache. Bei jeder neuen Version VERSION hochzählen.
-const VERSION = 'dram-v8';
+const VERSION = 'dram-v9';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './scan/zxing-reader.js', './scan/zxing_reader.wasm'];
 
 self.addEventListener('install', e => {

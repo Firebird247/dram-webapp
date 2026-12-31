@@ -12,7 +12,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Dram – Whisky-Tagebuch</title>
-<meta name="claude:search" content="Eine Handy-App als Spirituosen- und Whisky-Tagebuch: Sammlung mit animiertem Füllstand pro Flasche, Gläser einschenken mit Verlauf, was wann getrunken wurde, getrennt von probierten Whiskys, Rums und Gins. Bewertung mit 1 bis 5 Sternen, eigene Flaschenfotos, Tasting-Notizen, Aroma-Radar, Flaschen-Historie, Sammlungswert, Statistik, Einstellungen und ein Spickzettel-Lexikon. Ähnlich einer Weinkeller- oder Sammler-App im Apple-Stil.">
+<meta name="claude:search" content="Eine Handy-App als Spirituosen- und Whisky-Tagebuch: Sammlung mit animiertem Füllstand pro Flasche, Gläser einschenken für sich oder Gäste, Drams aus fremden Flaschen, mit Verlauf, was wann getrunken wurde, getrennt von probierten Whiskys, Rums und Gins. Bewertung mit 1 bis 5 Sternen, eigene Flaschenfotos, Tasting-Notizen, Aroma-Radar, Flaschen-Historie, Sammlungswert, Statistik, Einstellungen und ein Spickzettel-Lexikon. Ähnlich einer Weinkeller- oder Sammler-App im Apple-Stil.">
 <style>#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;align-content:center;gap:6px;background:radial-gradient(120% 80% at 50% 30%,#6b3417 0%,#3a1a0c 55%,#1d0d06 100%);color:#f6e8d6;text-align:center;transition:opacity .6s ease,transform .7s cubic-bezier(.32,.72,0,1),filter .6s ease}
 #splash.out{opacity:0;transform:scale(1.08);filter:blur(8px);pointer-events:none}
 #splash svg{width:min(48vw,210px);height:auto;overflow:visible}
@@ -201,6 +201,8 @@ button{cursor:pointer;border:0;background:none;touch-action:manipulation;padding
 .pour #doPour{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:14px;background:linear-gradient(160deg,#f0a43c,#c06a1c);color:#fff;font-weight:700;font-size:1.0625rem}
 .pour #doPour svg{width:22px;height:auto}
 .pour p{margin:9px 2px 0;font-size:.8125rem;color:#e6cfb4}
+.pour input{width:100%;min-height:44px;margin:0 0 10px;border:0;border-radius:12px;padding:0 14px;font-size:1rem;background:rgba(255,255,255,.12);color:#f6e8d6}
+.pour input::placeholder{color:rgba(246,232,214,.6)}
 .radarbox{display:grid;place-items:center;padding:8px}
 .radarbox svg{width:100%;max-width:290px;height:auto}
 .auto{font-size:.75rem;color:var(--mute);margin:0 0 10px;text-align:center}
@@ -251,6 +253,7 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
 .le .ln{text-align:left}
 .le .ln b{display:block;font-size:.9375rem;font-weight:600;line-height:1.25}
 .le .ln span{display:block;font-size:.8125rem;color:var(--mute)}
+.le .ln .tg{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:999px;background:var(--fill);font-style:normal;font-size:.75rem;font-weight:600;color:var(--sage);overflow-wrap:anywhere}
 .le strong{font-size:.9375rem;color:var(--amber2);font-weight:600;font-variant-numeric:tabular-nums}
 .le .lr{display:grid;justify-items:end;text-align:right;white-space:nowrap}
 .le .lr small{font-size:.8125rem;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -279,7 +282,7 @@ textarea.out{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monosp
 .note{font-size:.8125rem;color:var(--mute);margin:8px 4px 0;line-height:1.4}
 
 /* toast (materializes) */
-.toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:14px;max-width:92vw;transform:translate(-50%,-30px) scale(.9);opacity:0;filter:blur(6px);background:var(--matH);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);padding:11px 18px;border-radius:999px;font-weight:600;font-size:.9375rem;box-shadow:0 10px 30px rgba(0,0,0,.18),0 0 0 .5px var(--sep);transition:transform .45s cubic-bezier(.3,1.25,.5,1),opacity .25s,filter .3s;pointer-events:none}
+.toast{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));z-index:60;display:flex;align-items:center;gap:14px;width:max-content;max-width:92vw;transform:translate(-50%,-30px) scale(.9);opacity:0;filter:blur(6px);background:var(--matH);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);padding:11px 18px;border-radius:999px;font-weight:600;font-size:.9375rem;box-shadow:0 10px 30px rgba(0,0,0,.18),0 0 0 .5px var(--sep);transition:transform .45s cubic-bezier(.3,1.25,.5,1),opacity .25s,filter .3s;pointer-events:none}
 .toast.on{transform:translate(-50%,0) scale(1);opacity:1;filter:none;pointer-events:auto}
 .toast button{color:var(--amber2);font-weight:700;min-height:32px}
 
@@ -544,7 +547,7 @@ const DEF_SAYINGS=["Slàinte mhath! – Schottisch-Gälisch: „Gute Gesundheit�
 let sayings=null,lastSaying=-1,sayOpen=false;
 const sayList=()=>sayings||DEF_SAYINGS;
 async function saveSayings(){lsSet(SKEY,sayings);if(mode==='db'){try{await db.doc('settings/sayings').set({list:sayings})}catch(e){toast('Trinksprüche nicht gespeichert')}}}
-let items=[],drinks=[],prefs={...DEF_PREFS},tab='collection',q='',cat='Alle',region='Alle',starF='Alle',own='Alle',tOwn='Alle',sort='new',limit=PAGE,seg='stats',mode='local',db=null,loading=true,draft=null,addBot=false,rise=true,pouring=false,logLimit=30;
+let items=[],drinks=[],prefs={...DEF_PREFS},tab='collection',q='',cat='Alle',region='Alle',starF='Alle',own='Alle',tOwn='Alle',sort='new',limit=PAGE,seg='stats',mode='local',db=null,loading=true,draft=null,addBot=false,rise=true,pouring=false,logLimit=30,logWho='me',pourWho='me',pourGuest='';
 
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -558,10 +561,12 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const bots=it=>Array.isArray(it.bottles)?it.bottles:[];
 const shelf=it=>bots(it).filter(b=>b.state!=='leer');
 let drinkLast={};
+/* Gläser: who 'guest' = jemand anders aus der eigenen Flasche (guest = Name); src 'other' = selbst getrunken, aber aus einer fremden Flasche (place = bei wem / wo) */
+const isGuest=d=>d.who==='guest',isForeign=d=>d.src==='other';
 const lastDate=it=>[it.tastedAt,drinkLast[it.id],...bots(it).flatMap(b=>[b.empty,b.opened,b.bought])].filter(Boolean).sort().pop()||'';
 const inTasted=x=>x.status==='tasted'||!!x.stars;
 /* frühere Versionen trugen bei neuen Flaschen und Wünschen das Anlagedatum als „Probiert am“ ein */
-const wasTried=x=>inTasted(x)||bots(x).some(b=>b.state!=='zu');
+const wasTried=x=>inTasted(x)||bots(x).some(b=>b.state!=='zu'&&(!b.byGuest||!!drinkLast[x.id]));
 const inShelf=x=>x.status==='collection'&&shelf(x).length>0;
 const current=it=>{const s=shelf(it);return s.find(b=>b.state==='offen')||s[0]||null};
 const sizeOf=(b,it)=>b?.size||(it?.category==='Wein'?750:prefs.bottle||700);
@@ -937,15 +942,21 @@ function dayLabel(s){
 }
 function sinceDays(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function vLog(){
-  const l=[...drinks].sort((a,b)=>b.at.localeCompare(a.at)||(b.ts||0)-(a.ts||0));
+  return `<div class="seg" role="group" aria-label="Wer hat getrunken?">${[['me','Meine'],['guest','Gäste']].map(([v,t])=>`<button data-logwho="${v}" aria-pressed="${logWho===v}">${t}</button>`).join('')}</div><div id="logBody">${logBody()}</div>`;
+}
+function logBody(){
+  const guest=logWho==='guest';
+  const l=drinks.filter(d=>isGuest(d)===guest).sort((a,b)=>b.at.localeCompare(a.at)||(b.ts||0)-(a.ts||0));
   const sum=arr=>arr.reduce((s,d)=>s+(d.ml||0),0);
   const w=l.filter(d=>d.at.slice(0,10)>=sinceDays(6)),m=l.filter(d=>d.at.slice(0,7)===today().slice(0,7));
-  if(!l.length)return `<div class="empty">${glass({})}<b>Noch nichts eingeschenkt</b>Öffne eine Flasche in deiner Sammlung und tippe auf „einschenken“. Jedes Glas landet automatisch hier – mit Tag, Uhrzeit und Menge.</div>`;
+  const add=guest?'':'<button class="btn press" id="fdOpen">＋ Fremder Dram</button>';
+  if(!l.length)return add+(guest?`<div class="empty">${glass({})}<b>Noch keine Gästegläser</b>Wähle beim Einschenken „Gast“, wenn jemand anders aus deiner Flasche trinkt. Die Flasche wird leerer, aber das Glas zählt nicht als deins.</div>`:`<div class="empty">${glass({})}<b>Noch nichts eingeschenkt</b>Öffne eine Flasche in deiner Sammlung und tippe auf „einschenken“. Jedes Glas landet automatisch hier – mit Tag, Uhrzeit und Menge. Trinkst du aus einer Flasche, die dir nicht gehört, nimm „Fremder Dram“.</div>`);
   const days=[];for(const d of l){const k=d.at.slice(0,10);let g=days[days.length-1];if(!g||g.k!==k){g={k,e:[]};days.push(g)}g.e.push(d)}
+  const tag=d=>isGuest(d)?['Gast',d.guest]:isForeign(d)?['Fremde Flasche',d.place]:null;
   let shown=0;const html=[];
-  for(const g of days){if(shown>=logLimit)break;html.push(`<div class="gh">${dayLabel(g.k)}<b>${ml(sum(g.e))}</b></div><div class="group">${g.e.map(d=>{const it=items.find(x=>x.id===d.itemId)||{category:d.category,type:d.type,region:d.region},c=glassCost(d,it);return `<div class="swipe"><button class="del" data-deldrink="${esc(d.id)}">Löschen</button><div class="row le" data-open="${esc(d.itemId)}"><time>${esc(d.at.slice(11,16))}</time>${glass(it,true)}<span class="ln"><b>${esc(d.name)}</b><span>${esc([d.type||d.category,d.region].filter(Boolean).join(' · '))}</span></span><span class="lr"><strong>${ml(d.ml)}</strong>${c?`<small>${c.est?'≈ ':''}${eur2(c.v)}</small>`:'<small class="no">Preis fehlt</small>'}</span></div></div>`}).join('')}</div>`);shown+=g.e.length}
-  return `<div class="kpis"><div class="kpi c"><small>Letzte 7 Tage</small><b>${ml(sum(w))}</b><small>${w.length} ${w.length===1?'Glas':'Gläser'}</small></div><div class="kpi t"><small>Dieser Monat</small><b>${ml(sum(m))}</b><small>${m.length} ${m.length===1?'Glas':'Gläser'}</small></div></div>
-  ${html.join('')}<p class="gf">Kosten pro Glas = Flaschenpreis ÷ Flaschengröße × Menge. Mit ≈ ist es der ungefähre Preis am Eintrag, gerechnet auf 0,7 l (Wein 0,75 l). Den genauen Preis trägst du bei der Flasche unter „Daten bearbeiten“ ein.</p><p class="gf">Zum Löschen nach links wischen – die Menge fließt dann zurück in die Flasche.</p>${l.length>shown?`<button class="more" id="moreLog">Ältere Einträge zeigen</button>`:''}`;
+  for(const g of days){if(shown>=logLimit)break;html.push(`<div class="gh">${dayLabel(g.k)}<b>${ml(sum(g.e))}</b></div><div class="group">${g.e.map(d=>{const it=items.find(x=>x.id===d.itemId)||{category:d.category,type:d.type,region:d.region},c=glassCost(d,it),tg=tag(d);return `<div class="swipe"><button class="del" data-deldrink="${esc(d.id)}">Löschen</button><div class="row le" data-open="${esc(d.itemId)}"><time>${esc(d.at.slice(11,16))}</time>${glass(it,true)}<span class="ln"><b>${esc(d.name)}</b><span>${esc([d.type||d.category,d.region].filter(Boolean).join(' · '))}</span>${tg?`<i class="tg">${esc(tg.filter(Boolean).join(' · '))}</i>`:''}</span><span class="lr"><strong>${ml(d.ml)}</strong>${isForeign(d)?'':c?`<small>${c.est?'≈ ':''}${eur2(c.v)}</small>`:'<small class="no">Preis fehlt</small>'}</span></div></div>`}).join('')}</div>`);shown+=g.e.length}
+  return `${add}<div class="kpis"><div class="kpi c"><small>Letzte 7 Tage</small><b>${ml(sum(w))}</b><small>${w.length} ${w.length===1?'Glas':'Gläser'}</small></div><div class="kpi t"><small>Dieser Monat</small><b>${ml(sum(m))}</b><small>${m.length} ${m.length===1?'Glas':'Gläser'}</small></div></div>
+  ${html.join('')}${guest?'<p class="gf">Diese Gläser kamen aus deinen Flaschen, zählen aber nicht als von dir getrunken.</p>':''}<p class="gf">Kosten pro Glas = Flaschenpreis ÷ Flaschengröße × Menge. Mit ≈ ist es der ungefähre Preis am Eintrag, gerechnet auf 0,7 l (Wein 0,75 l). Den genauen Preis trägst du bei der Flasche unter „Daten bearbeiten“ ein.${guest?'':' Gläser aus fremden Flaschen haben keine Kosten.'}</p><p class="gf">Zum Löschen nach links wischen – die Menge fließt dann zurück in die Flasche${guest?'':' (außer bei fremden Flaschen)'}.</p>${l.length>shown?`<button class="more" id="moreLog">Ältere Einträge zeigen</button>`:''}`;
 }
 function bars(rows,color){
   const mx=Math.max(1,...rows.map(r=>r[1]));
@@ -968,6 +979,7 @@ function statBody(){
   const allB=items.flatMap(it=>bots(it).map(b=>[b,it]));
   const sh=allB.filter(([b])=>b.state!=='leer'),emptied=allB.length-sh.length;
   let total=0,content=0,noPrice=0;allB.forEach(([b,it])=>{const p=priceOf(b,it);if(p==null){noPrice++;return}total+=p;content+=p*fillOf(b,it)});
+  const guestVal=Math.min(total-content,drinks.reduce((t,d)=>{const it=isGuest(d)&&d.bi!=null?items.find(x=>x.id===d.itemId):null;return t+(it&&bots(it)[d.bi]?glassCost(d,it)?.v||0:0)},0));
   const share=total?Math.round(content/total*100):0;
   const od=allB.map(([b,it])=>[openDays(b),it]).filter(x=>x[0]!=null),odAvg=od.length?Math.round(od.reduce((a,x)=>a+x[0],0)/od.length):null;
   const odS=[...od].sort((a,b)=>a[0]-b[0]),odMed=od.length?odS[Math.floor(od.length/2)][0]:null;
@@ -978,7 +990,7 @@ function statBody(){
   const yr={};allB.forEach(([b])=>{if(b.empty){const y=b.empty.slice(0,4);yr[y]=(yr[y]||0)+1}});
   const shop=s=>{s=(s||'').trim();if(!s)return'';if(/geschenk|bekommen|geschenkt|mitgebracht|gefunden/i.test(s))return'Geschenkt';const w=s.replace(/^(von|vom|bei|beim|im|in der|aus dem)\s+/i,'').split(/[,;(]/)[0].trim().split(/\s+/).slice(0,2).join(' ');return w.charAt(0).toUpperCase()+w.slice(1)};
   const shp={};allB.forEach(([b])=>{const k=shop(b.where||'');if(k)shp[k]=(shp[k]||0)+1});
-  const top={};drinks.forEach(d=>{top[d.name]=(top[d.name]||0)+(d.ml||0)});
+  const top={};drinks.forEach(d=>{if(!isGuest(d))top[d.name]=(top[d.name]||0)+(d.ml||0)});
   const topRows=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>[k,v,'var(--sage)',ml(v)]);
   const rated=items.filter(x=>x.aroma&&AX.some(([k])=>x.aroma[k])),wOf=x=>x.stars||1,wSum=rated.reduce((t,x)=>t+wOf(x),0);
   const avgA=AX.reduce((o,[k])=>(o[k]=wSum?rated.reduce((t,x)=>t+(x.aroma[k]||0)*wOf(x),0)/wSum:0,o),{});
@@ -987,7 +999,7 @@ function statBody(){
   const likes=AX.map(([k,t])=>[t,mean(fav,k)-mean(low,k)]).sort((a,b)=>b[1]-a[1]);
   return `
   <div class="value"><small>Wert der Sammlung</small><b>${eur(total)}</b><div class="vbar"><i style="width:${share}%"></i></div>
-  <div class="vrow"><span><i class="dot a"></i>Noch in den Flaschen <b>${eur(content)}</b> · ${share} %</span><span><i class="dot b"></i>Getrunken <b>${eur(total-content)}</b></span></div>
+  <div class="vrow"><span><i class="dot a"></i>Noch in den Flaschen <b>${eur(content)}</b> · ${share} %</span><span><i class="dot b"></i>Getrunken <b>${eur(total-content-guestVal)}</b></span>${guestVal>0?`<span><i class="dot b"></i>Für Gäste <b>${eur(guestVal)}</b></span>`:''}</div>
   <p>Kaufpreise aller ${allB.length-noPrice} Flaschen, die du besitzt oder besessen hast – leere eingerechnet. „Noch in den Flaschen“ ist der Anteil nach Füllstand der vollen und offenen Flaschen. Ohne eigenen Flaschenpreis zählt der Preis am Eintrag, umgerechnet auf die Flaschengröße.${noPrice?` ${noPrice} ${noPrice===1?'Flasche hat':'Flaschen haben'} noch keinen Preis.`:''}</p></div>
   <div class="kpis"><div class="kpi c"><small>Flaschen im Regal</small><b>${sh.length}</b></div><div class="kpi t"><small>Probiert gesamt</small><b>${items.filter(inTasted).length}</b></div><div class="kpi"><small>Flaschen leer getrunken</small><b>${emptied}</b></div><div class="kpi"><small>5-Sterne-Favoriten</small><b>${items.filter(x=>x.stars===5).length}</b></div></div>
   ${(()=>{const rows=items.map(it=>{const pr=bots(it).filter(b=>b.price!=null&&b.bought).sort((a,b)=>a.bought.localeCompare(b.bought));if(pr.length<2)return null;const norm=new Set(pr.map(b=>sizeOf(b,it))).size>1,val=b=>norm?b.price/sizeOf(b,it)*700:b.price;return[it,val(pr[0]),val(pr[pr.length-1]),norm]}).filter(Boolean).sort((a,b)=>Math.abs(b[2]-b[1])-Math.abs(a[2]-a[1]));
@@ -1013,7 +1025,7 @@ function vSettings(){
   `;
 }
 function render(){
-  pid=0;drinkLast={};for(const d of drinks){const k=d.at.slice(0,10);if(!drinkLast[d.itemId]||drinkLast[d.itemId]<k)drinkLast[d.itemId]=k}
+  pid=0;drinkLast={};for(const d of drinks){if(isGuest(d))continue;const k=d.at.slice(0,10);if(!drinkLast[d.itemId]||drinkLast[d.itemId]<k)drinkLast[d.itemId]=k}
   const title=tab==='stats'&&seg==='know'?'Wissen':LABEL[tab];
   $('#ttl').textContent=title;
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab));
@@ -1023,7 +1035,7 @@ function render(){
   loadThumbs();
   initSegs($('#main'));if(tab==='stats'&&seg==='know')fitSay();
   if(focus){const i=$('#q');i.focus();i.setSelectionRange(pos,pos)}
-  if(sheetFor&&!pouring&&!holdSheet&&!$('#sheet form')&&!$('#botForm')&&!$('#ebForm')){const st=$('#sheetBody').scrollTop;showDetail(sheetFor,true);$('#sheetBody').scrollTop=st}
+  if(sheetFor&&!pouring&&!holdSheet&&!$('#sheet form')&&!$('#botForm')&&!$('#ebForm')&&document.activeElement?.id!=='pGuest'){const st=$('#sheetBody').scrollTop;showDetail(sheetFor,true);$('#sheetBody').scrollTop=st}
 }
 const onScroll=()=>$('#top').classList.toggle('scrolled',scrollY>38);
 addEventListener('scroll',onScroll,{passive:true});
@@ -1039,7 +1051,7 @@ function ask(title,text,btns,cancel='Abbrechen'){
 }
 /* ungesicherte Eingaben? */
 let formSnap='';
-const dirty=()=>$('#form')?JSON.stringify(formValues())!==formSnap:!!document.querySelector('#botForm[data-dirty],#ebForm[data-dirty]');
+const dirty=()=>$('#form')?JSON.stringify(formValues())!==formSnap:!!document.querySelector('#botForm[data-dirty],#ebForm[data-dirty],#fdForm[data-dirty]');
 /* Schließen durch Tippen daneben, Wischen, × oder Escape: bei Eingaben erst nachfragen */
 async function tryClose(v){
   if(!sheetOpen)return;
@@ -1110,7 +1122,7 @@ function saveBotEdit(){
   const was=b.state,fill=fillOf(b,it);
   Object.assign(b,{state:st,bought:bo,opened:op,empty:st==='leer'?(em||today()):'',where:v('where'),label:v('label'),size:sz});
   const pr=v('price');b.price=pr===''?null:+pr.replace(',','.');
-  if(st==='leer')b.left=0;else if(st==='zu'){b.left=sz;delete b.guess}else{b.left=Math.round(sz*(was==='offen'?fill:was==='zu'?1:.5));if(was==='leer')b.guess=true}
+  if(st==='leer')b.left=0;else if(st==='zu'){b.left=sz;delete b.guess;delete b.byGuest}else{b.left=Math.round(sz*(was==='offen'?fill:was==='zu'?1:.5));if(was==='leer')b.guess=true}
   editBot=null;put(it);showDetail(it.id,true);toast('Flasche gespeichert',()=>{put(clone(old));setTimeout(()=>showDetail(old.id,true),30)});
 }
 function botRow(b,i,it){
@@ -1132,15 +1144,16 @@ function syncState(p,from){
 }
 const badDates=(st,bought,opened)=>st==='offen'&&opened&&bought&&opened<bought;
 const botForm=it=>`<div id="botForm"><label class="row"><span class="k">Gekauft am</span><input id="nb_bought" type="date" value="${today()}"></label>${stateRows('nb_')}<label class="row"><span class="k">Größe</span><select id="nb_size">${[50,200,350,500,700,750,1000].map(v=>`<option value="${v}" ${v===(it.category==='Wein'?750:prefs.bottle)?'selected':''}>${ml(v)}</option>`).join('')}</select></label><label class="row"><span class="k">Preis €</span><input id="nb_price" type="number" inputmode="decimal" step="any" placeholder="optional" value="${esc(it.price??'')}"></label><label class="row"><span class="k">Gekauft bei</span><input id="nb_where" placeholder="Laden oder Person"></label><label class="row"><span class="k">Bezeichnung</span><input id="nb_label" placeholder="optional"></label><button class="row act" id="nb_save" style="font-weight:600">Flasche hinzufügen</button><button class="row act" id="nb_cancel" style="color:var(--mute)">Abbrechen</button></div>`;
+const pourText=n=>` ${ml(n)} ${pourWho==='guest'?'für Gast ':''}einschenken`;
 function pourBox(it){
   const b=current(it);if(!b)return'';
   const opts=it.category==='Wein'?[100,150,200]:[20,40,50];
   const def=pourMl??(it.category==='Wein'?prefs.wineGlass:prefs.glass);
-  return `<div class="pour"><div class="seg" role="group" aria-label="Menge">${opts.map(v=>`<button data-ml="${v}" aria-pressed="${v===def}">${ml(v)}</button>`).join('')}</div><button class="press" id="doPour" data-amount="${def}">${glass(it,true)} ${ml(def)} einschenken</button><p>${b.state==='zu'?'Die Flasche wird dabei geöffnet. ':''}Noch ${ml(leftOf(b,it))} in der Flasche${shelf(it).length>1?`, dazu ${shelf(it).length-1} weitere`:''}.</p></div>`;
+  return `<div class="pour"><div class="seg" role="group" aria-label="Wer trinkt?">${[['me','Ich'],['guest','Gast']].map(([v,t])=>`<button data-pwho="${v}" aria-pressed="${pourWho===v}">${t}</button>`).join('')}</div><input id="pGuest" value="${esc(pourGuest)}" placeholder="Name (optional)" aria-label="Name des Gasts" autocomplete="off" maxlength="40" ${pourWho==='guest'?'':'hidden'}><div class="seg" role="group" aria-label="Menge">${opts.map(v=>`<button data-ml="${v}" aria-pressed="${v===def}">${ml(v)}</button>`).join('')}</div><button class="press" id="doPour" data-amount="${def}">${glass(it,true)}${pourText(def)}</button><p>${b.state==='zu'?'Die Flasche wird dabei geöffnet. ':''}Noch ${ml(leftOf(b,it))} in der Flasche${shelf(it).length>1?`, dazu ${shelf(it).length-1} weitere`:''}.</p></div>`;
 }
 function showDetail(id,quiet){
   const it=items.find(x=>x.id===id);if(!it){closeSheet();return}
-  if(!quiet){pourMl=null;editBot=null}
+  if(!quiet){pourMl=null;pourWho='me';pourGuest='';editBot=null}
   sheetFor=id;pid=100;
   const empty=it.status==='collection'&&!shelf(it).length;
   const st=empty?['Leer getrunken','e']:({collection:['Sammlung',''],tasted:['Probiert','t'],wish:['Wunschliste','w']}[it.status]||['','']);
@@ -1187,17 +1200,59 @@ function pourAnim(it,amount,done){
 function pour(id,amount){
   const old=items.find(x=>x.id===id);if(!old)return;
   const it=clone(old);let i=it.bottles.findIndex(b=>b.state==='offen');if(i<0)i=it.bottles.findIndex(b=>b.state==='zu');if(i<0){toast('Keine Flasche mit Inhalt');return}
-  const b=it.bottles[i];if(b.state==='zu'){b.state='offen';b.opened=b.opened||today()}
+  const b=it.bottles[i];const guest=pourWho==='guest',gName=guest?pourGuest.trim():'';
+  if(b.state==='zu'){b.state='offen';b.opened=b.opened||today();if(guest)b.byGuest=true}
   const left=leftOf(b,it),take=Math.min(amount,left);
   b.left=Math.max(0,Math.round(left-amount));
   let emptied=false;if(b.left<=0){b.state='leer';b.left=0;b.empty=today();emptied=true}
   const entry={id:uid(),ts:Date.now(),itemId:id,bi:i,emptied,name:it.name,ml:take,at:nowLocal(),category:it.category||'Whisky',type:it.type||'',region:it.region||''};
+  if(guest){entry.who='guest';entry.guest=gName}
   const gc=glassCost(entry,it);entry.cost=gc?gc.v:null;entry.costEst=!!gc?.est;
-  pouring=true;pourAnim(it,take,()=>toast(emptied?`${ml(take)} eingeschenkt – Flasche ist leer, bleibt in der Sammlung`:`${ml(take)} eingeschenkt`,()=>{put(clone(old));delDrink(entry.id)}));
+  pouring=true;pourAnim(it,take,()=>toast(`${ml(take)}${guest?' für '+(gName||'Gast'):''} eingeschenkt`+(emptied?' – Flasche ist leer, bleibt in der Sammlung':''),()=>{put(clone(old));delDrink(entry.id)}));
   const g=document.querySelector('#dpic .liq');if(g)g.style.transform=`translateY(${liqY(fillOf(b,it))}px)`;
   const fp=$('#dfp');if(fp)fp.textContent=Math.round(fillOf(b,it)*100)+' %';
-  put(it);addDrink(entry);
+  pourWho='me';pourGuest='';put(it);addDrink(entry);
   setTimeout(()=>{pouring=false;if(sheetFor===id)showDetail(id,true);render()},1500);
+}
+
+/* fremder Dram: selbst getrunken, aber aus einer Flasche, die einem nicht gehört. Eigene Flaschen bleiben unberührt. */
+const fdItem=()=>{const f=$('#fdForm');if(!f)return null;const n=nk($('#fd_name').value);return items.find(x=>x.id===f.dataset.item)||(n&&items.find(x=>nk(x.name)===n))||null};
+const fdCat=()=>fdItem()?.category||$('#fd_category')?.value||'Whisky';
+function showForeign(){
+  sheetFor=null;addBot=false;pourMl=null;
+  const sel=(id,label,opts,first)=>`<label class="row"><span class="k">${label}</span><select id="fd_${id}">${first?'':'<option value="">–</option>'}${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>`;
+  openSheet('Fremder Dram',`<form id="fdForm"><p class="note">Für ein Glas aus einer Flasche, die dir nicht gehört. Es zählt in deinem Verlauf mit, kostet nichts und lässt deine eigenen Flaschen unverändert.</p>
+  <div class="gh">Was trinkst du?</div><div class="group"><label class="row full"><input id="fd_name" placeholder="Name suchen oder neu eintippen" aria-label="Name" autocomplete="off" style="text-align:left"></label><div id="fdSug"></div></div><p class="gf" id="fdInfo" role="status" hidden></p>
+  <div id="fdNew" hidden><div class="gh">Neuer Eintrag</div><div class="group">${sel('category','Kategorie',CATS,true)}${sel('type','Typ',TYPES)}${sel('region','Region',REGIONS)}</div></div>
+  <div class="gh">Glas</div><div class="group"><div class="row col"><span>Menge</span><div class="seg" id="fdMl" role="group" aria-label="Menge"></div></div><label class="row"><span class="k">Bei wem / wo</span><input id="fd_place" placeholder="optional" autocomplete="off" maxlength="60"></label></div>
+  <button class="btn amb press" type="submit">Eintragen</button></form>`);
+  fdPaint();
+}
+function fdPaint(){
+  const f=$('#fdForm'),v=$('#fd_name').value.trim(),q=v.toLowerCase(),it=fdItem(),picked=!!f.dataset.item;
+  const rank=x=>(x.name||'').toLowerCase().startsWith(q)?0:1;
+  const sug=q&&!picked?items.filter(x=>((x.name||'')+' '+(x.distillery||'')).toLowerCase().includes(q)).sort((a,b)=>rank(a)-rank(b)||(a.name||'').localeCompare(b.name||'','de')).slice(0,6):[];
+  $('#fdSug').innerHTML=sug.map(x=>`<button type="button" class="row" data-fdpick="${esc(x.id)}"><span class="k" style="white-space:normal">${esc(x.name)}</span><span class="v">${LABEL[x.status]||''}</span></button>`).join('');
+  const n=$('#fdInfo');n.hidden=!v;
+  n.textContent=it?`Vorhandener Eintrag aus „${LABEL[it.status]}“.${shelf(it).length?' Deine eigene Flasche bleibt unverändert.':''}`:sug.length?'Oben antippen, wenn es einer davon ist. Sonst wird es unter „Probiert“ neu angelegt.':'Noch nicht in der App – wird unter „Probiert“ angelegt.';
+  $('#fdNew').hidden=!v||!!it;
+  const wine=fdCat()==='Wein',sg=$('#fdMl');
+  if(sg.dataset.wine!==String(wine)){
+    sg.dataset.wine=wine;pourMl=null;const def=wine?prefs.wineGlass:prefs.glass;
+    sg.innerHTML=(wine?[100,150,200]:[20,40,50]).map(m=>`<button type="button" data-ml="${m}" aria-pressed="${m===def}">${ml(m)}</button>`).join('');initSegs(sg.parentElement);
+  }
+}
+function fdPick(id){const it=items.find(x=>x.id===id);if(!it)return;$('#fdForm').dataset.item=id;$('#fdForm').dataset.dirty=1;$('#fd_name').value=it.name;$('#fd_name').blur();fdPaint()}
+function saveForeign(e){
+  e.preventDefault();
+  const name=$('#fd_name').value.trim();if(!name){$('#fd_name').focus();toast('Bitte einen Namen eingeben');return}
+  const place=$('#fd_place').value.trim(),old=fdItem(),cat=fdCat(),amount=pourMl??(cat==='Wein'?prefs.wineGlass:prefs.glass);
+  const it=old||{id:uid(),created:Date.now(),status:'tasted',name,stars:null,category:cat,type:$('#fd_type').value,region:$('#fd_region').value,distillery:'',abv:null,price:null,tastedAt:today(),place,info:'',note:'',nose:'',palate:'',finish:'',bottles:[]};
+  const entry={id:uid(),ts:Date.now(),itemId:it.id,bi:null,emptied:false,name:it.name,ml:amount,at:nowLocal(),category:it.category||'Whisky',type:it.type||'',region:it.region||'',cost:null,costEst:false,src:'other',place};
+  if(!old)put(it);addDrink(entry);
+  /* ohne Bewertung gleich zum Eintrag, damit man Sterne vergeben kann */
+  if(it.stars)closeSheet();else showDetail(it.id);
+  pourAnim(it,amount,()=>toast(`${ml(amount)} aus fremder Flasche eingetragen`,()=>{delDrink(entry.id);if(!old)remove(it.id).then(ok=>ok&&dropPhoto(it.photo))}));
 }
 
 /* form */
@@ -1499,7 +1554,7 @@ let swiped=false;
 const splash=$('#splash');const hide=()=>{if(!splash.isConnected)return;splash.classList.add('out');setTimeout(()=>splash.remove(),700)};
 if(lsGet(PKEY,{}).splash===false)splash.remove();
 splash.addEventListener('click',hide);setTimeout(hide,matchMedia('(prefers-reduced-motion: reduce)').matches?200:2400);
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;cat='Alle';region='Alle';starF='Alle';own='Alle';tOwn='Alle';q='';sort='new';limit=PAGE;rise=true;render();scrollTo(0,0)}));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;cat='Alle';region='Alle';starF='Alle';own='Alle';tOwn='Alle';logWho='me';q='';sort='new';limit=PAGE;rise=true;render();scrollTo(0,0)}));
 $('#addBtn').addEventListener('click',()=>showForm(null,['stats','log','settings'].includes(tab)?'collection':tab));
 SC.addEventListener('click',()=>tryClose());
 $('#ask').addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b)askDone?.(b.dataset.ask);else if(e.target.id==='ask')askDone?.(null)});
@@ -1525,6 +1580,8 @@ $('#main').addEventListener('click',e=>{
   const pc=e.target.closest('[data-pcat]');if(pc){const c=pc.dataset.pcat,cur=new Set(prefs.pickCats||['Whisky']);if(cur.has(c)){if(cur.size===1){toast('Mindestens eine Art muss ausgewählt sein');return}cur.delete(c)}else cur.add(c);prefs.pickCats=CATS.filter(x=>cur.has(x));pc.setAttribute('aria-pressed',cur.has(c));savePrefs();return}
   const pr=e.target.closest('[data-pref]');if(pr){selectSeg(pr);prefs[pr.dataset.pref]=+pr.dataset.val;if(pr.dataset.pref==='pickStars')$('#p_unrRow').hidden=!prefs.pickStars;savePrefs();return}
   if(e.target.closest('#more')){limit+=PAGE;render();return}
+  if(e.target.closest('#fdOpen')){showForeign();return}
+  const lw=e.target.closest('[data-logwho]');if(lw){if(logWho===lw.dataset.logwho)return;logWho=lw.dataset.logwho;logLimit=30;selectSeg(lw);$('#logBody').innerHTML=logBody();return}
   if(e.target.closest('#moreLog')){logLimit+=30;render();return}
   if(e.target.closest('#bExp')){exportBackup();return}
   if(e.target.closest('#bImp')){$('#bfile').click();return}
@@ -1548,7 +1605,9 @@ $('#bfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;importCSV(await f.text());e.target.value=''});
 const sb=$('#sheetBody');
 sb.addEventListener('click',async e=>{
-  const pm=e.target.closest('[data-ml]');if(pm){pourMl=+pm.dataset.ml;selectSeg(pm);const dp=$('#doPour');if(dp){dp.dataset.amount=pourMl;dp.lastChild.textContent=' '+ml(pourMl)+' einschenken'}return}
+  const pm=e.target.closest('[data-ml]');if(pm){pourMl=+pm.dataset.ml;selectSeg(pm);const dp=$('#doPour');if(dp){dp.dataset.amount=pourMl;dp.lastChild.textContent=pourText(pourMl)}return}
+  const pw=e.target.closest('[data-pwho]');if(pw){pourWho=pw.dataset.pwho;selectSeg(pw);$('#pGuest').hidden=pourWho!=='guest';const dp=$('#doPour');dp.lastChild.textContent=pourText(+dp.dataset.amount);return}
+  const fp=e.target.closest('[data-fdpick]');if(fp){fdPick(fp.dataset.fdpick);return}
   const s=e.target.closest('.seg button[data-s]');if(s){setSeg(s.dataset.s);return}
   const star=e.target.closest('[data-star]');if(star){const n=+star.dataset.star;if($('#form')){const cur=+$('#f_stars').value;const v=cur===n?0:n;$('#f_stars').value=v||'';paintStars(star.parentElement,v);draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()}}else{const it=clone(items.find(x=>x.id===sheetFor));it.stars=it.stars===n?null:n;delete it.tier;paintStars(star.parentElement,it.stars||0);const sm=$('.srate small');if(sm)sm.textContent=it.stars?STARS[it.stars]:'Noch nicht bewertet – tippe auf einen Stern';holdSheet=true;put(it);holdSheet=false;toast(it.stars?it.stars+' '+(it.stars===1?'Stern':'Sterne'):'Bewertung entfernt')}return}
   const dp=e.target.closest('#doPour');if(dp){pour(sheetFor,+dp.dataset.amount);return}
@@ -1572,19 +1631,21 @@ sb.addEventListener('click',async e=>{
   if(e.target.closest('#copy')){try{await navigator.clipboard.writeText($('#csvOut').value);toast('Kopiert')}catch(err){$('#csvOut').select();toast('Markiert – jetzt kopieren')}}
 });
 sb.addEventListener('input',e=>{
-  const t=e.target,bf=t.closest('#botForm,#ebForm');if(bf)bf.dataset.dirty=1;
+  const t=e.target,bf=t.closest('#botForm,#ebForm,#fdForm');if(bf)bf.dataset.dirty=1;
+  if(t.id==='pGuest')pourGuest=t.value;
+  if(t.id==='fd_name'){delete t.form.dataset.item;fdPaint()}
   if(t.id?.startsWith('a_')){$('#av_'+t.id.slice(2)).textContent=t.value;aroTouched=true}
   if(t.dataset.fill!=null){const i=+t.dataset.fill;$('#fv'+i).textContent=t.value+' %';const it=items.find(x=>x.id===sheetFor);if(it&&current(it)===it.bottles[i]){const g=document.querySelector('#dpic .liq');if(g)g.style.transform=`translateY(${liqY(t.value/100)}px)`;const fp=$('#dfp');if(fp)fp.textContent=t.value+' %'}}
   const sp=t.id?.match(/^(f_b|nb_)(state|fill)$/);if(sp)syncState(sp[1],sp[2]);
   if($('#form'))draft={id:$('#form').dataset.id,s:$('#form').dataset.s,v:formValues()};
 });
-sb.addEventListener('change',e=>{const t=e.target;if(t.id==='f_bsize')t.dataset.touched=1;if(t.id==='f_category'&&$('#f_bsize')?.value===(scanBase.fresh||scanBase).f_bsize){syncSize();keepDraft()}if(t.dataset.fill!=null){const it=clone(items.find(x=>x.id===sheetFor));const b=it.bottles[+t.dataset.fill];b.left=Math.round(sizeOf(b,it)*t.value/100);b.guess=false;if(b.state==='zu'&&+t.value<100){b.state='offen';b.opened=b.opened||today()}if(b.left<=0){b.state='leer';b.empty=today()}put(it);toast('Füllstand '+t.value+' %')}});
-sb.addEventListener('submit',submitForm);
+sb.addEventListener('change',e=>{const t=e.target;if(t.id==='fd_category')fdPaint();if(t.id==='f_bsize')t.dataset.touched=1;if(t.id==='f_category'&&$('#f_bsize')?.value===(scanBase.fresh||scanBase).f_bsize){syncSize();keepDraft()}if(t.dataset.fill!=null){const it=clone(items.find(x=>x.id===sheetFor));const b=it.bottles[+t.dataset.fill];b.left=Math.round(sizeOf(b,it)*t.value/100);b.guess=false;if(b.state==='zu'&&+t.value<100){b.state='offen';b.opened=b.opened||today()}if(b.left<=0){b.state='leer';b.empty=today()}put(it);toast('Füllstand '+t.value+' %')}});
+sb.addEventListener('submit',e=>e.target.id==='fdForm'?saveForeign(e):submitForm(e));
 
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({tab,seg,draft}));
+hot?.snapshot?.(()=>({tab,seg,draft,fd:$('#fdForm')?{item:$('#fdForm').dataset.item||'',ml:pourMl,v:['name','category','type','region','place'].map(k=>$('#fd_'+k).value)}:null}));
 if(STANDALONE){navigator.storage?.persist?.().catch(()=>{});if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
-const start=d=>{if(d?.tab&&LABEL[d.tab])tab=d.tab;if(d?.seg)seg=d.seg;connect();render();if(d?.draft){draft=d.draft;showForm(items.find(x=>x.id===draft.id)||null,draft.s)}};
+const start=d=>{if(d?.tab&&LABEL[d.tab])tab=d.tab;if(d?.seg)seg=d.seg;connect();render();if(d?.draft){draft=d.draft;showForm(items.find(x=>x.id===draft.id)||null,draft.s)}else if(d?.fd){showForeign();const f=$('#fdForm');['name','category','type','region','place'].forEach((k,i)=>{$('#fd_'+k).value=d.fd.v[i]});if(d.fd.item)f.dataset.item=d.fd.item;f.dataset.dirty=1;fdPaint();const m=d.fd.ml&&f.querySelector(`[data-ml="${+d.fd.ml}"]`);if(m){pourMl=+d.fd.ml;selectSeg(m)}}};
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 
